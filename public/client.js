@@ -966,7 +966,9 @@
   var crowdParts = null, crowdWalkers = [], trafficVehicles = [], tramGroup = null,
       trafficLights = [], birds = [], clouds = [], junkBoat = null, buoys = [],
       scaffoldLights = [], daiPaiFlames = [], steamPuffs = [], chefArms = [],
-      softeeNotes = [], softeeVan = null, clockHands = [];
+      softeeNotes = [], softeeVan = null, clockHands = [],
+      winterBulbs = [], winterBeams = [], winterSnow = null,
+      winterStar = null, winterSantaArm = null;
 
   function signPlane(w, h, draw) {
     var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
@@ -2001,6 +2003,241 @@
     blobShadow(g, 7.5, 0.04);
   })();
 
+  // ---------- 香港冬日小鎮·中環 (Winter Town Central) ----------
+  // Reference (verified 16 Dec 2026): HKTB「香港繽紛冬日巡禮」18 Nov 2026 –
+  // 5 Jan 2027 — Statue Square north: 22 m outdoor Christmas tree (tallest
+  // ever, colour-changing lights synced to the show), Santa post office;
+  // south: European-style hot-air-balloon train station, 12 m classic steam
+  // train puffing steam in time with the show; market wooden cabins,
+  // 聖誕寄願站 postcards; nine Central landmarks (BOCHK, HSBC, Court of Final
+  // Appeal, City Hall…) run a multimedia light show 19:00–23:00 every
+  // 30 min, tree + town decorations change colour in sync. 幻彩詠香江 ended
+  // 18 Nov 2026 after 22 years — this 光影巡禮 format replaces it, so the
+  // park follows the current real show, not the retired one.
+  (function winterTown() {
+    var RED = 0xb81f24, CREAM = 0xf6ecd8, WOOD = 0x7a5230, WOOD_D = 0x5d3d22,
+        PINE = 0x14532e, GOLD = 0xffd75e;
+    var bulbPalette = [0xffd75e, 0xff5a5a, 0x6fc3ff, 0x7dffb0, 0xff9ae2];
+    function bulbGroup() {
+      var m = new THREE.MeshBasicMaterial({ color: 0xffd75e });
+      winterBulbs.push({ material: m, phase: winterBulbs.length });
+      return m;
+    }
+    // --- 22 m Christmas tree (west plaza = Statue Square north) ---
+    var tree = new THREE.Group(); tree.position.set(-34, 0, 7); scene.add(tree);
+    var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 3.2, 10), mat(WOOD_D));
+    trunk.position.y = 1.6; tree.add(trunk);
+    box(7.6, 0.5, 7.6, 0x8f887a, 0, 0.25, 0, tree);                    // stone plinth
+    var tiers = [[5.6, 6.4, 5.4], [4.7, 5.8, 8.6], [3.8, 5.2, 11.6], [2.9, 4.6, 14.4], [1.9, 4.0, 16.9]];
+    tiers.forEach(function (tr, i) {
+      var cone = new THREE.Mesh(new THREE.ConeGeometry(tr[0], tr[1], 18),
+        mat(i % 2 ? 0x175c34 : PINE, { emissive: 0x0a2e18, emissiveIntensity: 0.55 }));
+      cone.position.y = tr[2]; tree.add(cone);
+    });
+    // spiral garland bulbs (instanced, 5 colour groups cycling in sync)
+    var bulbGeo = new THREE.SphereGeometry(0.17, 8, 6);
+    for (var gi = 0; gi < 5; gi++) {
+      var pts = [];
+      for (var bi = gi; bi < 340; bi += 5) {
+        var f = bi / 340, ang = f * Math.PI * 2 * 9;
+        var r = 5.7 * (1 - f * 0.82), y = 2.9 + f * 16.4;
+        pts.push([Math.cos(ang) * r, y, Math.sin(ang) * r]);
+      }
+      var inst = new THREE.InstancedMesh(bulbGeo, bulbGroup(), pts.length);
+      var m4 = new THREE.Matrix4();
+      pts.forEach(function (p, i) { m4.makeTranslation(p[0], p[1], p[2]); inst.setMatrixAt(i, m4); });
+      tree.add(inst);
+    }
+    // ornaments + gold star topper (tree top = 22 m incl. star)
+    for (var oi = 0; oi < 46; oi++) {
+      var of = rnd(), oa = rnd() * Math.PI * 2, orad = 5.5 * (1 - of * 0.8);
+      var orn = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8),
+        mat([0xd8261c, 0xffd75e, 0xc0c8d0, 0x2a6ec9][oi % 4],
+          { emissive: [0xd8261c, 0xffd75e, 0xc0c8d0, 0x2a6ec9][oi % 4], emissiveIntensity: 0.45 }));
+      orn.position.set(Math.cos(oa) * orad, 3.4 + of * 15.2, Math.sin(oa) * orad);
+      tree.add(orn);
+    }
+    var star = new THREE.Mesh(new THREE.OctahedronGeometry(1.05),
+      new THREE.MeshBasicMaterial({ color: GOLD }));
+    star.scale.set(1, 1.5, 0.32); star.position.y = 20.9; tree.add(star);
+    winterStar = star;
+    var starGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: canvasTex(128, 128, function (g) {
+        var gr = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+        gr.addColorStop(0, 'rgba(255,215,94,.9)'); gr.addColorStop(1, 'rgba(255,215,94,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      }), transparent: true, depthWrite: false }));
+    starGlow.scale.set(7, 7, 1); starGlow.position.y = 20.9; tree.add(starGlow);
+    // gift boxes + low fence ring + name sign
+    [[3.4, 2.6, 0xd8261c], [-3.8, 2.2, 0x2a6ec9], [2.6, -3.6, 0x27ae60], [-2.8, -3.4, 0x9b59b6]].forEach(function (gp) {
+      box(1.3, 1.0, 1.3, gp[2], gp[0], 0.75, gp[1], tree);
+      box(1.36, 0.22, 0.3, GOLD, gp[0], 1.3, gp[1], tree);
+      box(0.3, 0.22, 1.36, GOLD, gp[0], 1.3, gp[1], tree);
+    });
+    for (var fi = 0; fi < 20; fi++) {
+      var fa = fi / 20 * Math.PI * 2;
+      box(0.14, 1.0, 0.14, WOOD_D, Math.cos(fa) * 7.4, 0.5, Math.sin(fa) * 7.4, tree);
+    }
+    var treeSign = tcSign(7.2, 1.5, '#14532e', '#ffffff',
+      ['香港冬日小鎮 · 中環', '22米聖誕樹 · 18/11–5/1'], '#ffd75e');
+    treeSign.position.set(0, 2.2, 8.6); tree.add(treeSign);
+    blobShadow(tree, 8.5, 0.04);
+
+    // --- Market wooden cabins + Santa post office (west plaza row) ---
+    function cabin(x, z, ry, label, sub, roofColor) {
+      var g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+      box(4.6, 2.7, 3.4, WOOD, 0, 1.35, 0, g);
+      for (var pl = -2; pl <= 2; pl++) box(0.1, 2.7, 0.06, WOOD_D, pl * 0.92, 1.35, 1.72, g);
+      var roofL = box(5.2, 0.16, 2.4, roofColor, 0, 3.35, 0.95, g); roofL.rotation.x = 0.62;
+      var roofR = box(5.2, 0.16, 2.4, roofColor, 0, 3.35, -0.95, g); roofR.rotation.x = -0.62;
+      box(5.2, 0.18, 0.5, 0xf4f8fc, 0, 3.95, 0, g);                    // snow ridge
+      box(3.4, 1.15, 0.1, 0, 0, 1.55, 1.74, g,
+        new THREE.MeshLambertMaterial({ color: 0xffe2ae, emissive: 0xffbe78, emissiveIntensity: 0.9 }));
+      box(4.0, 0.14, 0.8, WOOD_D, 0, 0.92, 2.0, g);                    // counter
+      var sign = tcSign(4.2, 0.95, '#7a1f1f', '#ffe9b0', [label, sub], '#ffd75e');
+      sign.position.set(0, 3.05, 1.86); g.add(sign);
+      for (var sb = 0; sb < 9; sb++) {                                  // eaves string bulbs
+        var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), bulbGroup());
+        bulb.position.set(-2.2 + sb * 0.55, 2.62 - Math.sin(sb / 8 * Math.PI) * 0.22, 1.95);
+        g.add(bulb);
+      }
+      blobShadow(g, 3.6, 0.04);
+      return g;
+    }
+    cabin(-44.5, 14.5, Math.PI / 2, '聖誕市集', '節日禮品 · 美食', RED);
+    cabin(-44.5, 7.5, Math.PI / 2, '熱朱古力', 'Hot Chocolate', 0x1e6e52);
+    cabin(-24.5, 16.8, Math.PI, '薑餅小屋', 'Gingerbread', 0x8a4a1e);
+    var post = cabin(-23.5, 4.5, Math.PI / 2, '聖誕郵局', 'Santa Post Office', RED);
+    box(0.85, 1.25, 0.85, RED, 3.4, 0.63, 2.4, post);                  // post box
+    box(0.9, 0.16, 0.9, 0x8a1414, 3.4, 1.32, 2.4, post);
+    var wish = tcSign(3.6, 1.7, '#fff6e0', '#a81e1e',
+      ['聖誕寄願站', '寫明信片俾親友'], '#a81e1e');
+    wish.position.set(-3.6, 1.5, 2.2); wish.rotation.y = 0.3; post.add(wish);
+    // Santa figure greeting visitors by the post office
+    var santa = new THREE.Group(); santa.position.set(1.9, 0, 3.1); santa.rotation.y = 0.5; post.add(santa);
+    box(0.72, 0.95, 0.5, RED, 0, 1.05, 0, santa);
+    box(0.74, 0.18, 0.52, 0xffffff, 0, 0.62, 0, santa);
+    box(0.16, 0.95, 0.06, 0xffffff, 0, 1.05, 0.27, santa);
+    box(0.44, 0.46, 0.44, 0xf2c79b, 0, 1.82, 0, santa);
+    box(0.5, 0.55, 0.18, 0xffffff, 0, 1.55, 0.24, santa);               // beard
+    var hat = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.7, 12), mat(RED));
+    hat.position.set(0.06, 2.35, 0); hat.rotation.z = -0.35; santa.add(hat);
+    box(0.52, 0.14, 0.52, 0xffffff, 0, 2.08, 0, santa);
+    [-0.2, 0.2].forEach(function (lx) { box(0.24, 0.55, 0.3, RED, lx, 0.28, 0, santa); });
+    var santaArm = box(0.18, 0.8, 0.18, RED, 0.52, 1.55, 0, santa);
+    santaArm.rotation.z = -2.2; winterSantaArm = santaArm;             // waves (updateRealism)
+
+    // --- Classic steam train + European station (east plaza = south square) ---
+    var stn = new THREE.Group(); stn.position.set(31, 0, 6.5); scene.add(stn);
+    box(17, 0.35, 5.6, 0x9a958c, 0, 0.18, 2.6, stn);                   // platform
+    box(17, 0.1, 0.5, 0xf2c618, 0, 0.4, 0.15, stn);                    // platform edge line
+    [-7.5, -2.5, 2.5, 7.5].forEach(function (px) {
+      var post2 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 4.6, 8), mat(0x5a6a76));
+      post2.position.set(px, 2.3, 4.6); stn.add(post2);
+    });
+    var canopy = box(17.5, 0.22, 4.6, RED, 0, 4.85, 3.4, stn); canopy.rotation.x = 0.18;
+    box(17.5, 0.5, 0.18, CREAM, 0, 4.45, 5.55, stn);
+    var stnSign = tcSign(9.5, 1.35, '#7a1f1f', '#ffe9b0',
+      ['冬日小鎮火車站', 'Winter Town Station · 環球聖誕歷奇'], '#ffd75e');
+    stnSign.position.set(0, 5.9, 4.2); stn.add(stnSign);
+    // rails + sleepers (12 m train beside platform)
+    [-0.75, 0.75].forEach(function (rz) { box(19, 0.12, 0.14, 0xb8c2cc, 0, 0.22, rz - 1.6, stn); });
+    for (var sl = -9; sl <= 9; sl += 1.1) box(0.5, 0.1, 2.3, WOOD_D, sl, 0.1, -1.6, stn);
+    var train = new THREE.Group(); train.position.set(-1.5, 0, -1.6); stn.add(train);
+    var boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 4.6, 16), mat(0x1c2f24));
+    boiler.rotation.z = Math.PI / 2; boiler.position.set(-2.6, 1.75, 0); train.add(boiler);
+    box(0.25, 2.1, 2.1, RED, -5.05, 1.6, 0, train);                    // buffer beam
+    var chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.22, 1.15, 12), mat(0x22262c));
+    chimney.position.set(-4.4, 3.15, 0); train.add(chimney);
+    var dome = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), mat(0xc9a227));
+    dome.position.set(-2.9, 2.75, 0); train.add(dome);
+    box(2.2, 2.5, 2.3, 0x14532e, 0.6, 2.0, 0, train);                  // cab
+    box(2.6, 0.2, 2.7, RED, 0.6, 3.4, 0, train);
+    box(1.5, 0.95, 0.1, 0, 0.6, 2.55, 1.17, train,
+      new THREE.MeshLambertMaterial({ color: 0xffe2ae, emissive: 0xffbe78, emissiveIntensity: 0.85 }));
+    box(7.6, 0.5, 2.2, 0x2c2c34, -1.9, 0.62, 0, train);                // frames
+    [[-4.3, 0.62], [-2.4, 0.62], [-0.2, 0.85], [1.3, 0.85]].forEach(function (wp) {
+      [-1.02, 1.02].forEach(function (wz) {
+        var wheel = new THREE.Mesh(new THREE.CylinderGeometry(wp[1], wp[1], 0.16, 18), mat(0x8a1414));
+        wheel.rotation.x = Math.PI / 2; wheel.position.set(wp[0], wp[1], wz); train.add(wheel);
+        var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.2, 10), mat(0xc9a227));
+        hub.rotation.x = Math.PI / 2; hub.position.set(wp[0], wp[1], wz); train.add(hub);
+      });
+    });
+    // carriage with warm windows + wreath
+    box(5.6, 2.3, 2.3, RED, 5.6, 1.95, 0, train);
+    box(6.0, 0.35, 2.6, CREAM, 5.6, 3.3, 0, train);
+    for (var cw = 0; cw < 4; cw++) {
+      box(0.95, 1.0, 0.1, 0, 3.7 + cw * 1.3, 2.25, 1.17, train,
+        new THREE.MeshLambertMaterial({ color: 0xffe2ae, emissive: 0xffbe78, emissiveIntensity: 0.9 }));
+    }
+    var wreath = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.18, 8, 18), mat(PINE));
+    wreath.position.set(5.6, 2.1, 1.22); train.add(wreath);
+    [[3.6, 0.55], [7.6, 0.55]].forEach(function (wp) {
+      [-1.02, 1.02].forEach(function (wz) {
+        var wheel = new THREE.Mesh(new THREE.CylinderGeometry(wp[1], wp[1], 0.16, 16), mat(0x2c2c34));
+        wheel.rotation.x = Math.PI / 2; wheel.position.set(wp[0], wp[1], wz); train.add(wheel);
+      });
+    });
+    var trainSign = tcSign(4.6, 0.9, '#14532e', '#ffe9b0', ['聖誕列車', 'Christmas Express'], '#ffd75e');
+    trainSign.position.set(5.6, 1.15, 1.2); train.add(trainSign);
+    // steam puffs from chimney, in time with the show (real town does this)
+    var steamTex2 = canvasTex(64, 64, function (g) {
+      var gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+      gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    });
+    for (var pi = 0; pi < 5; pi++) {
+      var puff = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: steamTex2, transparent: true, opacity: 0.4, depthWrite: false }));
+      puff.scale.set(1.1, 1.1, 1);
+      var wp2 = new THREE.Vector3(31 - 1.5 - 4.4, 3.9, 6.5 - 1.6);
+      puff.position.copy(wp2); scene.add(puff);
+      steamPuffs.push({ sprite: puff, base: wp2.clone(), phase: pi / 5 });
+    }
+    blobShadow(stn, 10, 0.04);
+
+    // --- Nine-landmark light show: sweeping beams from the five towers +
+    // Main Tower roofs, colour-synced with the tree (19:00–23:00, 30-min
+    // cycle compressed to a continuous gentle show in-park) ---
+    var beamSpots = TOWERS.map(function (t) { return [t.x, t.h + 1, t.z]; });
+    beamSpots.push([0, 15.5, -7]);                                     // Main Tower
+    beamSpots.forEach(function (bp, i) {
+      var pivot = new THREE.Group(); pivot.position.set(bp[0], bp[1], bp[2]); scene.add(pivot);
+      var beamMat = new THREE.MeshBasicMaterial({
+        color: bulbPalette[i % 5], transparent: true, opacity: 0.16,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      var beam = new THREE.Mesh(new THREE.ConeGeometry(4.2, 85, 14, 1, true), beamMat);
+      beam.position.y = 42.5; pivot.add(beam);
+      pivot.rotation.z = 0.5; pivot.rotation.x = -0.35;
+      winterBeams.push({ pivot: pivot, material: beamMat, phase: i * 1.05 });
+      var lampBall = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8),
+        new THREE.MeshBasicMaterial({ color: bulbPalette[i % 5] }));
+      lampBall.position.set(bp[0], bp[1], bp[2]); scene.add(lampBall);
+    });
+    var showSign = tcSign(11, 1.6, '#10243e', '#ffe9b0',
+      ['中環光影表演', '每晚 19:00–23:00 · 每30分鐘一場'], '#6fc3ff');
+    showSign.position.set(0, 3.4, 19.5); scene.add(showSign);
+    [-5.6, 5.6].forEach(function (px) {
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 4.4, 8), mat(0x5a6a76));
+      pole.position.set(px, 2.2, 19.5); scene.add(pole);
+    });
+
+    // --- Artificial snowfall over the town (HK has no real snow; the real
+    // Winter Town stages snow scenes — labelled 人造飄雪 on the tree sign) ---
+    var snowCount = 700, snowPos = new Float32Array(snowCount * 3);
+    for (var si2 = 0; si2 < snowCount; si2++) {
+      snowPos[si2 * 3] = -52 + rnd() * 104;
+      snowPos[si2 * 3 + 1] = rnd() * 26;
+      snowPos[si2 * 3 + 2] = -4 + rnd() * 26;
+    }
+    var snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+    winterSnow = new THREE.Points(snowGeo, new THREE.PointsMaterial({
+      color: 0xffffff, size: 0.32, transparent: true, opacity: 0.85, depthWrite: false }));
+    scene.add(winterSnow);
+  })();
+
   // Atmosphere: drifting clouds, birds, soft shadows
   (function atmosphere() {
     var cloudTex = canvasTex(256, 128, function (g) {
@@ -2111,6 +2348,33 @@
         h.min.rotation.z = -mins / 60 * Math.PI * 2;
         h.hour.rotation.z = -hrs / 12 * Math.PI * 2;
       });
+    }
+    // Winter Town: tree/cabin bulbs + tower beams change colour in sync
+    // (real show: tree and town decorations follow the light-show rhythm)
+    if (winterBulbs.length) {
+      var palette = [0xffd75e, 0xff5a5a, 0x6fc3ff, 0x7dffb0, 0xff9ae2];
+      var step = Math.floor(t / 1.6);
+      winterBulbs.forEach(function (b) {
+        b.material.color.setHex(palette[(b.phase + step) % 5]);
+      });
+      winterBeams.forEach(function (bm, i) {
+        bm.material.color.setHex(palette[(i + step) % 5]);
+        bm.pivot.rotation.z = 0.5 + Math.sin(t * 0.35 + bm.phase) * 0.38;
+        bm.pivot.rotation.x = -0.35 + Math.cos(t * 0.28 + bm.phase) * 0.3;
+        bm.material.opacity = 0.13 + Math.sin(t * 1.3 + bm.phase) * 0.05;
+      });
+      if (winterStar) winterStar.rotation.y = t * 0.8;
+      if (winterSantaArm) winterSantaArm.rotation.z = -2.2 + Math.sin(t * 3.2) * 0.45;
+      if (winterSnow) {
+        var pos = winterSnow.geometry.attributes.position;
+        for (var sni = 0; sni < pos.count; sni++) {
+          var sy = pos.getY(sni) - dt * (1.1 + (sni % 5) * 0.22);
+          if (sy < 0) sy = 26;
+          pos.setY(sni, sy);
+          pos.setX(sni, pos.getX(sni) + Math.sin(t * 1.4 + sni) * dt * 0.35);
+        }
+        pos.needsUpdate = true;
+      }
     }
     // traffic light cycle: green 9s, amber 1.6s, red 9s
     var cyc = t % 19.6;
