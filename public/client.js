@@ -129,6 +129,34 @@
     var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material || mat(color));
     m.position.set(x, y, z); (parent || scene).add(m); return m;
   }
+  // GG OASA optimization (Gemini research 17 Dec): merge many coloured boxes
+  // into ONE mesh with vertex colours = 1 draw call instead of N.
+  // parts: [w,h,d,color,x,y,z,rx,ry,rz]
+  function mergedBoxes(parts, material) {
+    var pos = [], nor = [], col = [], c = new THREE.Color();
+    parts.forEach(function (p) {
+      var geo = new THREE.BoxGeometry(p[0], p[1], p[2]).toNonIndexed();
+      var m4 = new THREE.Matrix4().makeRotationFromEuler(
+        new THREE.Euler(p[7] || 0, p[8] || 0, p[9] || 0));
+      m4.setPosition(p[4], p[5], p[6]);
+      geo.applyMatrix4(m4);
+      var pa = geo.attributes.position, na = geo.attributes.normal;
+      c.setHex(p[3]);
+      for (var i = 0; i < pa.count; i++) {
+        pos.push(pa.getX(i), pa.getY(i), pa.getZ(i));
+        nor.push(na.getX(i), na.getY(i), na.getZ(i));
+        col.push(c.r, c.g, c.b);
+      }
+      geo.dispose();
+    });
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeBoundingSphere();
+    return new THREE.Mesh(g, material ||
+      new THREE.MeshLambertMaterial({ vertexColors: true }));
+  }
   function canvasTex(w, h, draw) {
     var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     draw(cv.getContext('2d'), w, h);
@@ -768,6 +796,117 @@
     npc.traverse(function (o) { o.userData.member = MARCUS; });
     memberMeshes.push(npc);
     g.traverse(function (o) { if (!o.userData.member) o.userData.member = MARCUS; });
+  })();
+
+  // ---------- GG OASA 優化辦公室 + Marcus 無人機巡邏 (17 Dec round) ----------
+  // Cheng: GG OASA same tier as Marcus, visible office in Main Tower, field
+  // inspection + dispatch optimization; Marcus patrols all versions by drone.
+  // GG OASA optimization: whole office+figure = 3 merged meshes (3 draws),
+  // drone = 2 merged meshes; labels join the declutter registry.
+  var GG_OASA = {
+    name: 'GG OASA', func: '優化與除錯主管', leader: 'GG OASA',
+    role: '與 Marcus 同級、Main Tower 最高負責人之一 — 巡查三邊介面同道路、派優化工作俾部門同事；用 Gemini deep research 研究點優化介面、模擬器同內部程式碼，目標 draws <80、手機快速入園',
+    ideas: ['優化構思：合併幾何＋vertex colours，一件物件一個 draw call', '優化構思：標籤距離剔除＋螢幕去重疊', '優化構思：手機漸進載入＋逾時後備入園'],
+    replies: ['收到，我去現場巡查嗰個介面，再派同事優化，改完量 FPS/draws 先匯報。'],
+    results: ['完成（模擬）：已優化並量度，draws 保持 <80 目標內。'],
+  };
+  var marcusDrone = null, droneCurve = null, droneLight = null;
+  (function buildGGOasaAndDrone() {
+    var g = mainTowerGroup;
+    // Glass office pod on the podium, west of Marcus (visible working inside)
+    var ox = -8.8, oy = 1.1, oz = 3.1;
+    var office = mergedBoxes([
+      [5.6, 0.18, 3.4, 0x33475e, ox, oy + 3.35, oz],            // roof slab
+      [0.16, 3.3, 0.16, 0x9fb4c4, ox - 2.7, oy + 1.65, oz + 1.6],
+      [0.16, 3.3, 0.16, 0x9fb4c4, ox + 2.7, oy + 1.65, oz + 1.6],
+      [0.16, 3.3, 0.16, 0x9fb4c4, ox - 2.7, oy + 1.65, oz - 1.6],
+      [0.16, 3.3, 0.16, 0x9fb4c4, ox + 2.7, oy + 1.65, oz - 1.6],
+      [3.4, 0.14, 1.1, 0x6e5a3e, ox, oy + 0.95, oz + 0.55],      // desk
+      [0.14, 0.95, 0.9, 0x55452e, ox - 1.55, oy + 0.48, oz + 0.55],
+      [0.14, 0.95, 0.9, 0x55452e, ox + 1.55, oy + 0.48, oz + 0.55],
+      [1.5, 0.08, 0.5, 0x22262c, ox, oy + 1.06, oz + 0.62],      // keyboard
+      [0.9, 0.7, 0.9, 0x1c2f4a, ox, oy + 0.35, oz - 0.35],       // chair base
+    ]);
+    office.matrixAutoUpdate = false; g.add(office);
+    var glassPane = mergedBoxes([
+      [5.5, 3.2, 0.06, 0x9fd4ff, ox, oy + 1.65, oz + 1.62],
+      [0.06, 3.2, 3.3, 0x9fd4ff, ox - 2.72, oy + 1.65, oz],
+      [0.06, 3.2, 3.3, 0x9fd4ff, ox + 2.72, oy + 1.65, oz],
+    ], new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.16, depthWrite: false }));
+    glassPane.matrixAutoUpdate = false; g.add(glassPane);
+    // Dual monitors: FPS / draws bars (merged, basic material = always readable)
+    var screens = mergedBoxes([
+      [1.45, 0.95, 0.08, 0x0d2138, ox - 0.85, oy + 1.75, oz + 0.95, -0.12, 0.28, 0],
+      [1.45, 0.95, 0.08, 0x0d2138, ox + 0.85, oy + 1.75, oz + 0.95, -0.12, -0.28, 0],
+      [1.1, 0.14, 0.03, 0x37e08b, ox - 0.85, oy + 1.95, oz + 1.02, -0.12, 0.28, 0],
+      [0.8, 0.14, 0.03, 0x6fc3ff, ox - 0.98, oy + 1.68, oz + 1.04, -0.12, 0.28, 0],
+      [0.55, 0.14, 0.03, 0xffd75e, ox - 1.1, oy + 1.42, oz + 1.05, -0.12, 0.28, 0],
+      [1.1, 0.14, 0.03, 0x37e08b, ox + 0.85, oy + 1.95, oz + 1.02, -0.12, -0.28, 0],
+      [0.7, 0.14, 0.03, 0xff8a5e, ox + 1.02, oy + 1.68, oz + 1.04, -0.12, -0.28, 0],
+      [0.95, 0.14, 0.03, 0x6fc3ff, ox + 0.92, oy + 1.42, oz + 1.05, -0.12, -0.28, 0],
+    ], new THREE.MeshBasicMaterial({ vertexColors: true }));
+    screens.matrixAutoUpdate = false; g.add(screens);
+    // GG OASA anime figure (merged = 1 draw): teal hoodie, headphones, typing
+    var gg = new THREE.Group(); gg.position.set(ox, oy, oz - 0.3); g.add(gg);
+    var figure = mergedBoxes([
+      [0.34, 0.75, 0.36, 0x2c2c34, -0.22, 0.42, 0.1], [0.34, 0.75, 0.36, 0x2c2c34, 0.22, 0.42, 0.1],
+      [0.38, 0.16, 0.58, 0x22262c, -0.22, 0.08, 0.2], [0.38, 0.16, 0.58, 0x22262c, 0.22, 0.08, 0.2],
+      [0.98, 1.05, 0.52, 0x0e7c86, 0, 1.32, 0],                       // teal hoodie
+      [0.16, 0.95, 0.05, 0xf2f4f6, 0, 1.32, 0.27],
+      [0.28, 0.8, 0.28, 0x0e7c86, -0.6, 1.25, 0.32, -0.85, 0, 0.25],   // arms to keyboard
+      [0.28, 0.8, 0.28, 0x0e7c86, 0.6, 1.25, 0.32, -0.85, 0, -0.25],
+      [0.24, 0.24, 0.24, 0xf2c79b, -0.42, 1.02, 0.72], [0.24, 0.24, 0.24, 0xf2c79b, 0.42, 1.02, 0.72],
+      [0.82, 0.82, 0.72, 0xf2c79b, 0, 2.3, 0],                         // big anime head
+      [0.9, 0.34, 0.8, 0x14324a, 0, 2.72, -0.04],                      // hair top
+      [0.22, 0.55, 0.3, 0x14324a, -0.34, 2.55, 0.3, 0, 0, 0.35],       // hair spikes
+      [0.22, 0.55, 0.3, 0x14324a, 0.34, 2.55, 0.3, 0, 0, -0.35],
+      [0.22, 0.5, 0.3, 0x14324a, 0, 2.62, 0.34, 0.3, 0, 0],
+      [0.11, 0.2, 0.04, 0x1a1a1a, -0.17, 2.32, 0.37], [0.11, 0.2, 0.04, 0x1a1a1a, 0.17, 2.32, 0.37],
+      [0.18, 0.05, 0.04, 0xa5564a, 0, 2.08, 0.37],
+      [0.95, 0.14, 0.2, 0x37e08b, 0, 2.86, 0],                         // headphone band
+      [0.18, 0.46, 0.46, 0x37e08b, -0.48, 2.32, 0], [0.18, 0.46, 0.46, 0x37e08b, 0.48, 2.32, 0],
+      [0.2, 0.2, 0.05, 0xffd75e, -0.3, 1.6, 0.28],                     // gold badge (same tier)
+    ]);
+    gg.add(figure);
+    var ggTag = textSprite('GG OASA', 0.9, 'rgba(10,90,80,0.94)', '優化與除錯主管');
+    ggTag.position.set(ox, oy + 4.15, oz); ggTag.userData.labelPriority = 2; g.add(ggTag);
+    var officeSign = textSprite('GG OASA 優化辦公室', 0.72, 'rgba(10,90,80,0.9)');
+    officeSign.position.set(ox, oy + 3.85, oz + 1.7); g.add(officeSign);
+    gg.userData.baseY = oy; gg.userData.member = GG_OASA;
+    gg.traverse(function (o) { o.userData.member = GG_OASA; });
+    office.userData.member = GG_OASA; screens.userData.member = GG_OASA;
+    memberMeshes.push(gg);
+    // Marcus drone: merged body+arms (1 draw) + translucent rotor discs (1 draw)
+    marcusDrone = new THREE.Group(); scene.add(marcusDrone);
+    var droneBody = mergedBoxes([
+      [1.15, 0.34, 1.15, 0x2a2f36, 0, 0, 0],
+      [0.7, 0.22, 0.7, 0xffd75e, 0, 0.26, 0],
+      [2.5, 0.13, 0.24, 0x3a414c, 0, 0.08, 0, 0, Math.PI / 4, 0],
+      [2.5, 0.13, 0.24, 0x3a414c, 0, 0.08, 0, 0, -Math.PI / 4, 0],
+      [0.3, 0.3, 0.3, 0x1a1e24, 0, -0.34, 0.18],                        // camera gimbal
+      [0.16, 0.16, 0.06, 0x6fc3ff, 0, -0.34, 0.36],
+      [0.12, 0.5, 0.12, 0x3a414c, -0.4, -0.4, -0.4], [0.12, 0.5, 0.12, 0x3a414c, 0.4, -0.4, -0.4],
+    ]);
+    marcusDrone.add(droneBody);
+    var rotors = mergedBoxes([
+      [1.25, 0.05, 1.25, 0xdfe9f2, -0.88, 0.22, -0.88], [1.25, 0.05, 1.25, 0xdfe9f2, 0.88, 0.22, -0.88],
+      [1.25, 0.05, 1.25, 0xdfe9f2, -0.88, 0.22, 0.88], [1.25, 0.05, 1.25, 0xdfe9f2, 0.88, 0.22, 0.88],
+    ], new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false }));
+    marcusDrone.add(rotors);
+    droneLight = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xff5544 }));
+    droneLight.position.y = 0.48; marcusDrone.add(droneLight);
+    var droneTag = textSprite('Marcus 無人機巡邏', 0.66, 'rgba(150,104,8,0.92)');
+    droneTag.position.y = 1.35; droneTag.userData.labelPriority = 1;
+    marcusDrone.add(droneTag);
+    // Patrol loop: Main Tower -> five towers -> harbour -> Clock Tower side
+    droneCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 24, -7), new THREE.Vector3(-38, 34, -18),
+      new THREE.Vector3(-19, 26, -24), new THREE.Vector3(0, 32, -26),
+      new THREE.Vector3(19, 30, -24), new THREE.Vector3(38, 28, -18),
+      new THREE.Vector3(30, 20, 40), new THREE.Vector3(0, 18, 62),
+      new THREE.Vector3(-30, 20, 40),
+    ], true, 'catmullrom', 0.6);
   })();
 
   // ---------- Avatars (detailed characters; memberIdx adds leader props) ----------
@@ -2914,6 +3053,16 @@
       TOWERS[3].group.userData.beacon.material.color.setHex(Math.sin(t * 2.4) > 0 ? 0xff5544 : 0x771f16);
     }
     updateRealism(dt, t);
+    // Marcus drone patrol (precomputed curve, 1 getPoint + 1 lookAt per frame)
+    if (marcusDrone && droneCurve) {
+      var du = (t * 0.008) % 1;
+      var dp = droneCurve.getPoint(du), dn = droneCurve.getPoint((du + 0.004) % 1);
+      marcusDrone.position.copy(dp);
+      marcusDrone.position.y += Math.sin(t * 2.1) * 0.35;
+      marcusDrone.lookAt(dn.x, marcusDrone.position.y, dn.z);
+      marcusDrone.rotation.z = Math.sin(t * 1.3) * 0.07; // gentle banking
+      if (droneLight) droneLight.material.color.setHex(Math.sin(t * 5) > 0 ? 0xff5544 : 0x661a12);
+    }
     memberMeshes.forEach(function (npc, i) {
       npc.position.y = (npc.userData.baseY || 0) + Math.sin(t * 1.6 + i * 1.3) * 0.045; // idle breathing
       if (npc.userData.wheel) npc.userData.wheel.rotation.z = t * 0.7;
@@ -3049,9 +3198,11 @@
         sp.getWorldPosition(labelTmp);
         var dist = labelTmp.distanceTo(camera.position);
         labelTmp.project(camera);
-        cands.push({ sp: sp, dist: dist, x: labelTmp.x, y: labelTmp.y, z: labelTmp.z });
+        // GG OASA: priority labels (GG OASA / drone) win declutter slots
+        var eff = dist / (1 + (sp.userData.labelPriority || 0));
+        cands.push({ sp: sp, dist: dist, eff: eff, x: labelTmp.x, y: labelTmp.y, z: labelTmp.z });
       }
-      cands.sort(function (a, b) { return a.dist - b.dist; });
+      cands.sort(function (a, b) { return a.eff - b.eff; });
       var kept = [];
       cands.forEach(function (c) {
         var maxDist = 70 + 90 * c.sp.userData.labelScale;
