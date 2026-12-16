@@ -75,13 +75,28 @@
     renderCharSelect();
   });
   socket.on('disconnect', function () {
+    if (me) { $('countPill').textContent = '離線模式（重新連接緊）'; return; }
     $('waking').style.display = 'flex';
     $('wakeText').textContent = '同伺服器斷咗線，重新連接緊…';
   });
+  // Timeout fallback (repair 16 Dec): never spin forever — after 12s let the
+  // visitor enter solo offline; socket keeps retrying in the background.
+  var offlineMode = false;
+  setTimeout(function () {
+    if (!socket.connected && !me) {
+      offlineMode = true;
+      $('waking').style.display = 'none';
+      $('select').style.display = 'flex';
+      renderCharSelect();
+      var sub = document.querySelector('#select .sub');
+      if (sub) sub.textContent = '伺服器未回應 — 可以先離線入園（單人模式），連到線會自動變多人。揀角色再寫名。';
+    }
+  }, 12000);
 
   // ---------- Renderer / scene (藍調黃昏 default, like the Muse space) ----------
-  var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  var maxPR = Math.min(window.devicePixelRatio || 1, 1.5), curPR = maxPR;
+  var isMobile = ('ontouchstart' in window) || Math.min(innerWidth, innerHeight) < 700;
+  var renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
+  var maxPR = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5), curPR = maxPR;
   renderer.setPixelRatio(curPR);
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -164,6 +179,7 @@
   scene.add(new THREE.Points(starGeo, starMat));
 
   // Name / function tag sprite (frosted pill, like the space HUD)
+  var labelSprites = []; // declutter registry (repair round 16 Dec: labels overlapped)
   function textSprite(text, scale, bg, sub) {
     var cv = document.createElement('canvas'); cv.width = 384; cv.height = sub ? 112 : 80;
     var g = cv.getContext('2d');
@@ -183,6 +199,8 @@
     }));
     sp.renderOrder = 10;
     sp.scale.set(5.6 * (scale || 1), (sub ? 1.64 : 1.17) * (scale || 1), 1);
+    sp.userData.labelScale = scale || 1;
+    labelSprites.push(sp);
     return sp;
   }
   function blobShadow(parent, r, y) {
@@ -270,7 +288,8 @@
   // ---------- Glass facade textures (one-way-mirror curtain wall look) ----------
   var facadeMats = [];
   function facadeTexture(top, bottom, litRatio, cols, rows, mullion) {
-    return canvasTex(256, 512, function (g) {
+    var tex = canvasTex(512, 1024, function (g) {
+      g.scale(2, 2); // 2x canvas, same drawing coords: sharper windows, same draw calls
       var gr = g.createLinearGradient(0, 0, 256, 512);
       gr.addColorStop(0, top); gr.addColorStop(0.55, bottom); gr.addColorStop(1, top);
       g.fillStyle = gr; g.fillRect(0, 0, 256, 512);
@@ -290,6 +309,8 @@
       for (var mx = 0; mx <= cols; mx++) { g.beginPath(); g.moveTo(mx * cw, 0); g.lineTo(mx * cw, 512); g.stroke(); }
       for (var my = 0; my <= rows; my++) { g.beginPath(); g.moveTo(0, my * ch); g.lineTo(256, my * ch); g.stroke(); }
     });
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return tex;
   }
   function glassMaterial(tex, tint) {
     var m = new THREE.MeshLambertMaterial({
@@ -1199,7 +1220,7 @@
     tram.position.set(-40, 0, 33.6);
     tram.userData = { x: -40, dir: 1, speed: 6.5, dwell: 0, atStop: '' };
     tramBell = textSprite('叮叮 Ding Ding', 0.72, 'rgba(14,107,58,0.92)');
-    tramBell.position.set(0, 7.1, 0); tramBell.visible = false; tram.add(tramBell);
+    tramBell.position.set(0, 7.1, 0); tramBell.visible = false; tramBell.userData.noDeclutter = true; tram.add(tramBell);
     // Ding-ding bell: two metallic strikes, only after a user gesture (autoplay-safe)
     document.addEventListener('pointerdown', function unlockTramAudio() {
       try {
@@ -2358,7 +2379,7 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
     sun.shadow.camera.left = -85; sun.shadow.camera.right = 85;
     sun.shadow.camera.top = 85; sun.shadow.camera.bottom = -85;
     sun.shadow.camera.far = 320;
@@ -2620,6 +2641,10 @@
   document.querySelectorAll('#moodBar button').forEach(function (b) {
     b.onclick = function () { setMood(b.dataset.mood); };
   });
+  $('menuBtn').onclick = function () {
+    document.body.classList.toggle('menuOpen');
+    $('menuBtn').textContent = document.body.classList.contains('menuOpen') ? '✕ 關閉選單' : '☰ 選單';
+  };
 
   // ---------- Player state ----------
   var me = null, myAvatar = null, myNameTag = null;
@@ -2645,11 +2670,16 @@
 
   $('enterBtn').onclick = function () {
     var name = $('nameInput').value.trim() || '訪客';
-    socket.emit('join', { name: name, char: selectedChar });
+    if (socket.connected) { socket.emit('join', { name: name, char: selectedChar }); return; }
+    // Offline solo fallback: same welcome path, local-only state.
+    offlineMode = true;
+    enterPark({ you: { id: 'offline', name: name, char: selectedChar, x: 0, z: 30 },
+                cars: [], ferry: ferryState, players: [] });
+    $('countPill').textContent = '離線單人模式';
   };
   $('nameInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('enterBtn').click(); });
 
-  socket.on('welcome', function (d) {
+  function enterPark(d) {
     me = d.you;
     myAvatar = buildAvatar(CHARACTERS[me.char]);
     myAvatar.position.set(me.x, 0, me.z);
@@ -2665,8 +2695,10 @@
     $('towerBar').style.display = 'flex';
     $('moodBar').style.display = 'flex';
     if ('ontouchstart' in window) $('joy').style.display = 'block';
+    if (isMobile) $('menuBtn').style.display = 'block';
     buildTowerBar();
-  });
+  }
+  socket.on('welcome', enterPark);
   socket.on('playerJoined', addRemote);
   socket.on('playerLeft', removeRemote);
   socket.on('count', function (n) { $('countPill').textContent = '園內訪客：' + n; });
@@ -2848,6 +2880,7 @@
   }
 
   // ---------- Main loop ----------
+  var labelTimer = 1, labelTmp = new THREE.Vector3(), perfTimer = 0, lastFps = 0, effectsCut = false;
   var lastT = performance.now(), sendTimer = 0, ledTimer = 0, btnTimer = 0, fpsAcc = 0, fpsN = 0, fpsTimer = 0, lastFerryText = '', lastTramText = '', lastSent = null, camTmp = new THREE.Vector3();
   function clampPos(p) {
     p.x = Math.max(-80, Math.min(80, p.x));
@@ -3004,15 +3037,59 @@
       }
     }
 
-    // adaptive resolution: drop pixel ratio on slow devices, restore when fast
+    // Label declutter (4x/s): nearest first, hide screen-space overlaps and
+    // far labels, fade with distance — fixes stacked unreadable labels.
+    labelTimer += dt;
+    if (labelTimer > 0.25) {
+      labelTimer = 0;
+      var cands = [];
+      for (var li = 0; li < labelSprites.length; li++) {
+        var sp = labelSprites[li];
+        if (sp.userData.noDeclutter) continue;
+        sp.getWorldPosition(labelTmp);
+        var dist = labelTmp.distanceTo(camera.position);
+        labelTmp.project(camera);
+        cands.push({ sp: sp, dist: dist, x: labelTmp.x, y: labelTmp.y, z: labelTmp.z });
+      }
+      cands.sort(function (a, b) { return a.dist - b.dist; });
+      var kept = [];
+      cands.forEach(function (c) {
+        var maxDist = 70 + 90 * c.sp.userData.labelScale;
+        var show = c.z < 1 && c.dist < maxDist && kept.length < (isMobile ? 10 : 16);
+        if (show) {
+          for (var ki = 0; ki < kept.length; ki++) {
+            if (Math.abs(kept[ki].x - c.x) < 0.17 && Math.abs(kept[ki].y - c.y) < 0.075) { show = false; break; }
+          }
+        }
+        if (show) kept.push(c);
+        c.sp.visible = show;
+        if (show) c.sp.material.opacity = c.dist < maxDist * 0.55 ? 1
+          : Math.max(0.25, 1 - (c.dist - maxDist * 0.55) / (maxDist * 0.45) * 0.75);
+      });
+    }
+
+    // adaptive resolution + effects cut: drop pixel ratio, then shadows/snow
     fpsAcc += dt; fpsN++; fpsTimer += dt;
     if (fpsTimer > 2 && fpsN > 20) {
       var avgFps = fpsN / fpsAcc;
+      lastFps = Math.round(avgFps);
       if (avgFps < 45 && curPR > 1) { curPR = Math.max(1, curPR - 0.25); renderer.setPixelRatio(curPR); }
       else if (avgFps > 58 && curPR < maxPR) { curPR = Math.min(maxPR, curPR + 0.25); renderer.setPixelRatio(curPR); }
+      if (avgFps < 30 && !effectsCut) {
+        effectsCut = true;
+        renderer.shadowMap.enabled = false;
+        scene.traverse(function (o) { if (o.material) o.material.needsUpdate = true; });
+        if (winterSnow) winterSnow.visible = false;
+      }
       fpsAcc = 0; fpsN = 0; fpsTimer = 0;
     }
     renderer.render(scene, camera);
+    perfTimer += dt;
+    if (perfTimer > 1) {
+      perfTimer = 0;
+      var pp = $('perfPill');
+      if (pp) pp.textContent = lastFps + ' FPS · ' + renderer.info.render.calls + ' draws' + (effectsCut ? ' · 省電模式' : '');
+    }
   }
   setMood('dusk');
   requestAnimationFrame(animate);
