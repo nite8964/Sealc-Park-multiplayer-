@@ -965,7 +965,8 @@
   // (red taxis, green minibuses, tram, tactile paving, TC signage, banyans).
   var crowdParts = null, crowdWalkers = [], trafficVehicles = [], tramGroup = null,
       trafficLights = [], birds = [], clouds = [], junkBoat = null, buoys = [],
-      scaffoldLights = [], daiPaiFlames = [], steamPuffs = [], chefArms = [];
+      scaffoldLights = [], daiPaiFlames = [], steamPuffs = [], chefArms = [],
+      softeeNotes = [], softeeVan = null;
 
   function signPlane(w, h, draw) {
     var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
@@ -1745,6 +1746,119 @@
     scene.add(spPlate);
   })();
 
+  // ---------- Mobile Softee 富豪雪糕車 (parked by the Star Ferry pier) ----------
+  // Reference: Localiiz/Wikipedia/SCMP — blue crown, red nose, boxy white body,
+  // 「每日新鮮為你製造」, only four products, plays The Blue Danube, 14 vans since
+  // 1970, usually spotted at Central/TST Star Ferry piers.
+  (function mobileSoftee() {
+    var g = new THREE.Group();
+    g.position.set(-16, 0, 38.6); g.rotation.y = 0.06; scene.add(g);
+    softeeVan = g;
+    var WHITE = 0xf6f3ec, RED = 0xd8261c, BLUE = 0x1d4f9e;
+    // boxy white body + blue crown roof band + red nose cab
+    box(5.6, 2.3, 2.3, WHITE, -0.7, 1.75, 0, g);                    // serving body
+    box(5.7, 0.55, 2.4, BLUE, -0.7, 3.05, 0, g);                     // blue crown
+    box(5.7, 0.28, 2.42, RED, -0.7, 0.72, 0, g);                     // red skirt stripe
+    box(1.7, 1.25, 2.2, RED, 2.85, 1.15, 0, g);                      // red nose / bonnet
+    box(1.5, 0.95, 2.15, WHITE, 2.75, 2.2, 0, g);                    // cab upper
+    box(0.08, 0.8, 1.9, 0x2a3d4d, 3.52, 2.25, 0, g);                 // windscreen
+    box(1.3, 0.7, 0.06, 0x2a3d4d, 2.75, 2.25, 1.1, g);               // cab side glass
+    box(0.25, 0.35, 2.3, 0xc9ced4, 3.78, 0.55, 0, g);                // chrome bumper
+    [-0.72, 0.72].forEach(function (hz) {                            // round headlights
+      var hl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.1, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffe9b0 }));
+      hl.rotation.z = Math.PI / 2; hl.position.set(3.72, 1.25, hz); g.add(hl);
+    });
+    // wheels with white hubcaps
+    [[-2.6, 1.12], [-2.6, -1.12], [2.7, 1.12], [2.7, -1.12]].forEach(function (wp) {
+      var wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.3, 16), mat(0x1c1f24));
+      wheel.rotation.x = Math.PI / 2; wheel.position.set(wp[0], 0.52, wp[1]); g.add(wheel);
+      var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.32, 12), mat(0xe8e4da));
+      hub.rotation.x = Math.PI / 2; hub.position.set(wp[0], 0.52, wp[1]); g.add(hub);
+    });
+    // serving hatch (harbour side, +z): dark opening, counter, soft-serve machine
+    box(3.4, 1.25, 0.1, 0x24303c, -1.1, 2.05, 1.16, g);
+    box(3.6, 0.12, 0.55, 0xd8dde2, -1.1, 1.38, 1.35, g);             // stainless counter
+    box(0.85, 1.05, 0.5, 0xb9c2ca, -2.15, 2.0, 1.05, g);             // soft-serve machine
+    box(0.6, 0.35, 0.08, 0x8fa0ae, -2.15, 2.42, 1.32, g);
+    [-2.32, -2.15, -1.98].forEach(function (tx) {                     // three taps
+      box(0.09, 0.22, 0.12, 0x3a4652, tx, 1.78, 1.32, g);
+    });
+    // cone stack + cup stack on the counter
+    for (var ci = 0; ci < 5; ci++) {
+      var cone = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 8), mat(0xd9a45c));
+      cone.rotation.x = Math.PI; cone.position.set(-0.9, 1.62 + ci * 0.09, 1.38); g.add(cone);
+    }
+    for (var ui = 0; ui < 4; ui++)
+      box(0.24, 0.16, 0.24, ui % 2 ? 0xffffff : 0xf2c618, -0.35, 1.53 + ui * 0.15, 1.38, g);
+    // vendor in white uniform + blue cap behind the hatch
+    var vendor = new THREE.Group(); vendor.position.set(-0.2, 0, 0.55); g.add(vendor);
+    box(0.52, 0.85, 0.34, 0xffffff, 0, 1.75, 0, vendor);
+    box(0.34, 0.38, 0.34, 0xe8b48c, 0, 2.42, 0, vendor);
+    box(0.42, 0.14, 0.42, BLUE, 0, 2.66, 0, vendor);
+    box(0.42, 0.05, 0.3, BLUE, 0, 2.6, 0.32, vendor);
+    var vArm = box(0.13, 0.13, 0.6, 0xe8b48c, 0.34, 1.95, 0.42, vendor);
+    vArm.rotation.x = -0.35;
+    // giant soft-serve cone on the blue crown (the landmark silhouette)
+    var bigCone = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.5, 12), mat(0xd9a45c));
+    bigCone.rotation.x = Math.PI; bigCone.position.set(-2.6, 3.95, 0); g.add(bigCone);
+    [[0.62, 4.72], [0.47, 5.08], [0.3, 5.38]].forEach(function (sw) {
+      var swirl = new THREE.Mesh(new THREE.SphereGeometry(sw[0], 12, 10), mat(0xfff6e6));
+      swirl.scale.y = 0.72; swirl.position.set(-2.6, sw[1], 0); g.add(swirl);
+    });
+    // roof speaker horn (Blue Danube) + music notes
+    var horn = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.6, 10), mat(0xe8e4da));
+    horn.rotation.z = -Math.PI / 2.4; horn.position.set(0.6, 3.55, 0); g.add(horn);
+    var noteTex = canvasTex(64, 64, function (c2) {
+      c2.clearRect(0, 0, 64, 64);
+      c2.fillStyle = '#ffd75e'; c2.font = 'bold 46px sans-serif';
+      c2.textAlign = 'center'; c2.textBaseline = 'middle';
+      c2.fillText('\u266A', 32, 34);
+    });
+    for (var ni = 0; ni < 6; ni++) {
+      var note = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: noteTex, transparent: true, opacity: 0, depthWrite: false }));
+      note.position.set(0.9, 3.8, 0); g.add(note);
+      softeeNotes.push({ sprite: note, base: new THREE.Vector3(0.9, 3.8, 0), phase: ni / 6 });
+    }
+    // side livery: 每日新鮮為你製造 + four-product menu board
+    var livery = signPlane(4.6, 0.85, function (c3, W, H) {
+      c3.fillStyle = '#f6f3ec'; c3.fillRect(0, 0, W, H);
+      c3.fillStyle = '#d8261c'; c3.textAlign = 'center'; c3.textBaseline = 'middle';
+      c3.font = 'bold ' + Math.round(H * 0.52) + 'px "PingFang TC","Microsoft JhengHei",sans-serif';
+      c3.fillText('\u6BCF\u65E5\u65B0\u9BAE\u70BA\u4F60\u88FD\u9020', W / 2, H * 0.38, W - 16);
+      c3.fillStyle = '#1d4f9e';
+      c3.font = 'bold ' + Math.round(H * 0.3) + 'px sans-serif';
+      c3.fillText('MOBILE SOFTEE', W / 2, H * 0.78, W - 16);
+    });
+    livery.position.set(-0.7, 1.05, 1.22); g.add(livery);
+    var menuB = tcSign(1.35, 1.7, '#fdfaf2', '#24303c',
+      ['\u9999\u6E2F\u96EA\u7CD5 $13', '\u9CF3\u867F\u9EA5\u5F53\u5E03 $16',
+       '\u84EE\u82B1\u676F $10', '\u5927\u6876\u6A59\u5B50 $10'], '#d8261c');
+    menuB.position.set(1.35, 1.95, 1.22); g.add(menuB);
+    // queue of kids + parent on the promenade, cones in hand
+    var kidCols = [0xe84a6f, 0x2a9ec9, 0xf2a618, 0x3fae6a];
+    kidCols.forEach(function (kc, ki) {
+      var kid = new THREE.Group();
+      kid.position.set(-1.9 + ki * 0.85, 0, 3.1 + (ki % 2) * 0.35);
+      kid.rotation.y = Math.PI + (ki - 1.5) * 0.14; g.add(kid);
+      var kh = ki === 3 ? 1.55 : 1.05 + ki * 0.09;                  // last one is the parent
+      box(0.36, kh * 0.52, 0.26, kc, 0, kh * 0.62, 0, kid);
+      box(0.3, 0.32, 0.3, 0xe8b48c, 0, kh * 0.62 + kh * 0.26 + 0.17, 0, kid);
+      box(0.32, 0.14, 0.32, 0x2c2c34, 0, kh * 0.62 + kh * 0.26 + 0.36, 0, kid);
+      [-0.11, 0.11].forEach(function (lx) {
+        box(0.13, kh * 0.38, 0.16, 0x3a4a63, lx, kh * 0.19, 0, kid);
+      });
+      if (ki < 2) {                                                  // first two already got cones
+        var kc2 = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.26, 8), mat(0xd9a45c));
+        kc2.rotation.x = Math.PI; kc2.position.set(0.3, kh * 0.78, 0.22); kid.add(kc2);
+        var scoop = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mat(0xfff6e6));
+        scoop.position.set(0.3, kh * 0.78 + 0.2, 0.22); kid.add(scoop);
+      }
+    });
+    blobShadow(g, 4.6, 0.04);
+  })();
+
   // Atmosphere: drifting clouds, birds, soft shadows
   (function atmosphere() {
     var cloudTex = canvasTex(256, 128, function (g) {
@@ -1830,6 +1944,19 @@
     });
     chefArms.forEach(function (c) {
       c.arm.rotation.x = Math.sin(t * 5.2 + c.phase) * 0.38 - 0.15;
+    });
+    // Mobile Softee: idle rock + Blue Danube notes drifting from the roof speaker
+    if (softeeVan) softeeVan.rotation.z = Math.sin(t * 9) * 0.004;
+    softeeNotes.forEach(function (n) {
+      var cyc3 = (t * 0.22 + n.phase) % 1;
+      n.sprite.position.set(
+        n.base.x + Math.sin(t * 1.3 + n.phase * 11) * 0.5 * cyc3 + cyc3 * 1.6,
+        n.base.y + cyc3 * 3.2,
+        n.base.z + Math.cos(t * 1.1 + n.phase * 7) * 0.3 * cyc3);
+      var nsc = 0.55 + cyc3 * 0.7;
+      n.sprite.scale.set(nsc, nsc, 1);
+      n.sprite.material.opacity = 0.85 * (1 - cyc3);
+      n.sprite.material.rotation = Math.sin(t * 2 + n.phase * 9) * 0.35;
     });
     // traffic light cycle: green 9s, amber 1.6s, red 9s
     var cyc = t % 19.6;
