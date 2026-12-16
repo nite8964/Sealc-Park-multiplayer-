@@ -966,7 +966,7 @@
   var crowdParts = null, crowdWalkers = [], trafficVehicles = [], tramGroup = null,
       trafficLights = [], birds = [], clouds = [], junkBoat = null, buoys = [],
       scaffoldLights = [], daiPaiFlames = [], steamPuffs = [], chefArms = [],
-      softeeNotes = [], softeeVan = null;
+      softeeNotes = [], softeeVan = null, clockHands = [];
 
   function signPlane(w, h, draw) {
     var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
@@ -1859,6 +1859,148 @@
     blobShadow(g, 4.6, 0.04);
   })();
 
+  // ---------- Tsim Sha Tsui Clock Tower 尖沙咀鐘樓 (TST waterfront) ----------
+  // Reference: Avenue of Stars / Antiquities and Monuments Office + Wikipedia —
+  // Former Kowloon-Canton Railway Clock Tower, completed 1915, red brick and
+  // granite, Edwardian Classical Revival, 44 m + 7 m lightning rod, octagonal
+  // domed belfry, white classical columns/cornices/scroll buttresses, declared
+  // monument since 1990, beside the Star Ferry pier. Clock faces show real
+  // Hong Kong time (hands driven in updateRealism).
+  (function clockTower() {
+    var g = new THREE.Group();
+    g.position.set(-21, 0, 111); scene.add(g);
+    var GRANITE = 0x9a958c, STONE = 0xe8e0cc, DARK = 0x2c343c;
+    var brickTex = canvasTex(256, 256, function (c) {
+      c.fillStyle = '#8e3b2c'; c.fillRect(0, 0, 256, 256);
+      var bh = 16, bw = 52;
+      for (var row = 0; row < 256 / bh; row++) {
+        for (var colI = -1; colI < 256 / bw + 1; colI++) {
+          var off = (row % 2) * bw / 2;
+          c.fillStyle = ['#a04430', '#96402e', '#aa4a34', '#8a3828'][(row * 7 + colI + 8) % 4];
+          c.fillRect(colI * bw + off + 2, row * bh + 2, bw - 4, bh - 4);
+        }
+      }
+      c.fillStyle = 'rgba(232,224,204,.85)';
+      for (var y2 = 0; y2 <= 256; y2 += bh) c.fillRect(0, y2 - 1, 256, 2);
+    });
+    brickTex.wrapS = brickTex.wrapT = THREE.RepeatWrapping;
+    brickTex.repeat.set(2.2, 5);
+    var brickMat = new THREE.MeshLambertMaterial({ map: brickTex });
+    // stepped granite plinth + plaza
+    box(11, 0.5, 11, 0xb9ac92, 0, 0.25, 0, g);
+    box(8.6, 0.9, 8.6, GRANITE, 0, 0.85, 0, g);
+    box(7.2, 1.6, 7.2, 0x8a857c, 0, 1.9, 0, g);                    // granite lower courses
+    // red-brick square shaft (six storeys in reality, compressed to scene scale)
+    box(5.4, 15.5, 5.4, 0, 0, 10.4, 0, g, brickMat);
+    // white stone string courses + corner quoins + scroll buttresses
+    [4.4, 8.2, 12.0, 15.6, 18.05].forEach(function (y) { box(5.85, 0.42, 5.85, STONE, 0, y, 0, g); });
+    [[-2.72, -2.72], [2.72, -2.72], [-2.72, 2.72], [2.72, 2.72]].forEach(function (p) {
+      box(0.55, 15.5, 0.55, STONE, p[0], 10.4, p[1], g);
+      var but = box(0.8, 4.6, 0.8, STONE, p[0] * 1.28, 3.4, p[1] * 1.28, g);
+      but.rotation.y = Math.PI / 4;
+      var scroll = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.2, 7, 12), mat(STONE));
+      scroll.position.set(p[0] * 1.3, 5.9, p[1] * 1.3); g.add(scroll);
+    });
+    // arched windows up the shaft, all four faces (warm lit at dusk)
+    var winMat = new THREE.MeshLambertMaterial({ color: 0xffd9a0, emissive: 0xffbe78, emissiveIntensity: 0.8 });
+    for (var f = 0; f < 4; f++) {
+      var face = new THREE.Group(); face.rotation.y = f * Math.PI / 2; g.add(face);
+      [5.9, 9.7, 13.5].forEach(function (y) {
+        box(1.15, 2.3, 0.14, STONE, 0, y, 2.72, face);
+        box(0.85, 2.0, 0.16, 0, 0, y, 2.74, face, winMat);
+        var arch = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.14, 12, 1, false, 0, Math.PI), mat(STONE));
+        arch.rotation.x = Math.PI / 2; arch.rotation.z = 0;
+        arch.position.set(0, y + 1.15, 2.72); face.add(arch);
+      });
+      // arched doorway at base (harbour face gets the plaque below)
+      box(1.7, 3.0, 0.16, STONE, 0, 3.6, 2.72, face);
+      box(1.3, 2.7, 0.18, 0x3a2c20, 0, 3.45, 2.74, face);
+    }
+    // clock stage: wider stone-framed block, four working clock faces
+    box(6.3, 3.4, 6.3, 0, 0, 19.9, 0, g, brickMat);
+    box(6.9, 0.5, 6.9, STONE, 0, 21.85, 0, g);                     // cornice
+    box(6.9, 0.45, 6.9, STONE, 0, 18.05, 0, g);
+    var dialTex = canvasTex(256, 256, function (c) {
+      c.fillStyle = '#f4ecd8'; c.beginPath(); c.arc(128, 128, 124, 0, 7); c.fill();
+      c.strokeStyle = '#2c343c'; c.lineWidth = 10;
+      c.beginPath(); c.arc(128, 128, 116, 0, 7); c.stroke();
+      for (var i = 0; i < 60; i++) {
+        var a = i / 60 * Math.PI * 2, big = i % 5 === 0;
+        c.strokeStyle = '#2c343c'; c.lineWidth = big ? 9 : 3;
+        c.beginPath();
+        c.moveTo(128 + Math.sin(a) * (big ? 88 : 98), 128 - Math.cos(a) * (big ? 88 : 98));
+        c.lineTo(128 + Math.sin(a) * 108, 128 - Math.cos(a) * 108);
+        c.stroke();
+      }
+    });
+    for (var cf = 0; cf < 4; cf++) {
+      var cface = new THREE.Group();
+      cface.rotation.y = cf * Math.PI / 2; g.add(cface);
+      var dial = new THREE.Mesh(new THREE.CircleGeometry(1.85, 28),
+        new THREE.MeshBasicMaterial({ map: dialTex }));
+      dial.position.set(0, 19.9, 3.18); cface.add(dial);
+      var rim = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.14, 8, 28), mat(STONE));
+      rim.position.set(0, 19.9, 3.18); cface.add(rim);
+      var hourPivot = new THREE.Group(); hourPivot.position.set(0, 19.9, 3.3); cface.add(hourPivot);
+      box(0.2, 1.05, 0.06, DARK, 0, 0.42, 0, hourPivot);
+      var minPivot = new THREE.Group(); minPivot.position.set(0, 19.9, 3.36); cface.add(minPivot);
+      box(0.13, 1.55, 0.06, DARK, 0, 0.62, 0, minPivot);
+      var secPivot = new THREE.Group(); secPivot.position.set(0, 19.9, 3.42); cface.add(secPivot);
+      box(0.05, 1.65, 0.04, 0xc0392b, 0, 0.55, 0, secPivot);
+      var pin = new THREE.Mesh(new THREE.CircleGeometry(0.17, 12), mat(DARK));
+      pin.position.set(0, 19.9, 3.46); cface.add(pin);
+      clockHands.push({ hour: hourPivot, min: minPivot, sec: secPivot });
+    }
+    // octagonal domed belfry + lightning rod (7 m in reality)
+    var belfry = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.85, 3.0, 8), brickMat);
+    belfry.position.y = 23.6; belfry.rotation.y = Math.PI / 8; g.add(belfry);
+    for (var bf = 0; bf < 8; bf++) {
+      var ba = bf / 8 * Math.PI * 2 + Math.PI / 8;
+      var bwin = box(0.7, 1.9, 0.12, 0, Math.sin(ba) * 2.62, 23.6, Math.cos(ba) * 2.62, g, winMat);
+      bwin.rotation.y = ba;
+      var colm = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.0, 7), mat(STONE));
+      colm.position.set(Math.sin(ba + Math.PI / 8) * 2.78, 23.6, Math.cos(ba + Math.PI / 8) * 2.78);
+      g.add(colm);
+    }
+    box(6.0, 0.45, 6.0, STONE, 0, 25.3, 0, g);
+    var dome = new THREE.Mesh(new THREE.SphereGeometry(2.7, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      mat(0x6e7a72));
+    dome.position.y = 25.5; dome.scale.y = 0.95; g.add(dome);
+    var rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.07, 4.4, 6), mat(0xd8dee2));
+    rod.position.y = 30.2; g.add(rod);
+    var rodTip = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffe2ae }));
+    rodTip.position.y = 32.45; g.add(rodTip);
+    // heritage plaque + name tag facing the harbour (-z)
+    var plaque = tcSign(4.6, 1.5, '#24303c', '#f4ecd8',
+      ['前九廣鐵路鐘樓', '1915 · 法定古蹟 Declared Monument'], '#c9a84c');
+    plaque.position.set(0, 1.55, -4.42); plaque.rotation.y = Math.PI; g.add(plaque);
+    var tag = textSprite('尖沙咀鐘樓', 0.95, 'rgba(120,44,28,0.9)', 'Clock Tower · 1915');
+    tag.position.set(0, 34.6, 0); g.add(tag);
+    // uplights at the plinth corners (mood-controlled glow)
+    [[-4.6, -4.6], [4.6, -4.6], [-4.6, 4.6], [4.6, 4.6]].forEach(function (p) {
+      box(0.5, 0.4, 0.5, DARK, p[0], 0.7, p[1], g);
+      var up = new THREE.Mesh(new THREE.CircleGeometry(0.18, 10),
+        new THREE.MeshBasicMaterial({ color: 0xffe2ae }));
+      up.rotation.x = -Math.PI / 2; up.position.set(p[0], 0.92, p[1]); g.add(up);
+    });
+    // tourists on the plaza taking photos of the tower / harbour skyline
+    [[-6.5, -7.5, 0xe84a6f], [5.8, -8.2, 0x2a9ec9], [-3.2, -9.0, 0xf2a618], [7.6, 5.5, 0x3fae6a]].forEach(function (tp) {
+      var person = new THREE.Group();
+      person.position.set(tp[0], 0, tp[1]);
+      person.rotation.y = Math.atan2(-tp[0], -tp[1]);
+      g.add(person);
+      box(0.52, 0.85, 0.34, tp[2], 0, 1.05, 0, person);
+      box(0.34, 0.38, 0.34, 0xe8b48c, 0, 1.72, 0, person);
+      box(0.36, 0.16, 0.36, 0x2c2c34, 0, 1.96, 0, person);
+      [-0.14, 0.14].forEach(function (lx) { box(0.17, 0.65, 0.2, 0x3a4a63, lx, 0.33, 0, person); });
+      var armL = box(0.13, 0.13, 0.62, 0xe8b48c, -0.3, 1.5, 0.34, person); armL.rotation.x = -0.5;
+      var armR = box(0.13, 0.13, 0.62, 0xe8b48c, 0.3, 1.5, 0.34, person); armR.rotation.x = -0.5;
+      box(0.42, 0.26, 0.05, 0x16191d, 0, 1.68, 0.66, person);       // phone held up
+    });
+    blobShadow(g, 7.5, 0.04);
+  })();
+
   // Atmosphere: drifting clouds, birds, soft shadows
   (function atmosphere() {
     var cloudTex = canvasTex(256, 128, function (g) {
@@ -1958,6 +2100,18 @@
       n.sprite.material.opacity = 0.85 * (1 - cyc3);
       n.sprite.material.rotation = Math.sin(t * 2 + n.phase * 9) * 0.35;
     });
+    // Clock Tower faces show real Hong Kong time (UTC+8), second hand sweeping
+    if (clockHands.length) {
+      var hk = new Date(Date.now() + 8 * 3600 * 1000);
+      var secs = hk.getUTCSeconds() + hk.getUTCMilliseconds() / 1000;
+      var mins = hk.getUTCMinutes() + secs / 60;
+      var hrs = (hk.getUTCHours() % 12) + mins / 60;
+      clockHands.forEach(function (h) {
+        h.sec.rotation.z = -secs / 60 * Math.PI * 2;
+        h.min.rotation.z = -mins / 60 * Math.PI * 2;
+        h.hour.rotation.z = -hrs / 12 * Math.PI * 2;
+      });
+    }
     // traffic light cycle: green 9s, amber 1.6s, red 9s
     var cyc = t % 19.6;
     var phase = cyc < 9 ? 'green' : cyc < 10.6 ? 'amber' : 'red';
