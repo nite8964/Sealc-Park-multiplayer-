@@ -909,6 +909,102 @@
     ], true, 'catmullrom', 0.6);
   })();
 
+
+  // ---------- 城大 CityUHK + 又一城 + 時光隧道 (17 Dec 01:17 round) ----------
+  // Marcus addition (port to website; dynamic/showcase same round):
+  // AC1 stepped brick-red terraces, AC2, AC3 taller, AC4, Run Run Shaw
+  // Library, dormitory slim towers, CMC white faceted crystal, Festival
+  // Walk rounded mall + skylight, covered time-tunnel walkway linking them.
+  // GG OASA optimization (Gemini research gg-oasa-round-2026-12-17-0117):
+  // ~180 boxes merged into 2 meshes (solid + glass) = 2 draws total,
+  // vertex colours, matrixAutoUpdate=false, 3 decluttered labels only,
+  // whole cluster culled beyond 300 units (saves both draws when far).
+  var cityuCluster = null;
+  (function buildCityU() {
+    var g = new THREE.Group(); g.position.set(-104, 0, -6); scene.add(g);
+    cityuCluster = g;
+    var P = [], G = []; // solid parts, glass parts
+    function B(w, h, d, c, x, y, z, rx, ry, rz) { P.push([w, h, d, c, x, y, z, rx || 0, ry || 0, rz || 0]); }
+    function GL(w, h, d, c, x, y, z, rx, ry, rz) { G.push([w, h, d, c, x, y, z, rx || 0, ry || 0, rz || 0]); }
+    function floors(w, d, x, z, n, fh, y0, c) { // window bands, front (+z) face
+      for (var i = 0; i < n; i++) B(w - 1.2, fh * 0.42, 0.14, c, x, y0 + i * fh + fh * 0.55, z + d / 2 + 0.08);
+    }
+    // Ground slab + connecting road (passable route plaza -> Festival Walk -> CityU)
+    B(86, 0.22, 40, 0xb9ac94, 18, 0.11, 0);
+    B(86, 0.1, 5.5, 0x3d454f, 18, 0.26, 15.5);
+    for (var rx = -20; rx <= 56; rx += 6) B(2.6, 0.06, 0.32, 0xf5f2e8, rx, 0.33, 15.5);
+    B(5.5, 0.1, 34, 0x3d454f, 30, 0.26, -2);
+    // 又一城 Festival Walk: rounded-feel mall, cream shell, glass front, skylight
+    B(28, 7.5, 17, 0xe6dcc4, -8, 3.75, -4);
+    B(28.6, 1.1, 17.6, 0x2e7d6b, -8, 7.9, -4);                 // green fascia band
+    GL(26, 4.6, 0.3, 0x9fd4e8, -8, 3.4, 4.65);                 // glass front
+    B(28, 0.8, 3.2, 0xd8cdb2, -8, 0.4, 6.2);                   // entrance steps
+    B(20, 0.35, 9, 0xcfe4ee, -8, 9.6, -4, 0, 0, 0.32);         // skylight slopes
+    B(20, 0.35, 9, 0xbcd6e6, -8, 9.6, -4, 0, 0, -0.32);
+    B(21, 0.5, 1.2, 0x8a9aa8, -8, 11.1, -4);                   // skylight ridge
+    B(10, 2.2, 0.4, 0x14532d, -8, 6.4, 4.85);                  // Festival Walk sign board
+    floors(28, 17, -8, -4, 3, 2.2, 1.2, 0x33506e);
+    // 時光隧道 covered walkway: enclosed tube, window band, pillars, slight rise
+    var tx = 13, tz = -1, tlen = 20, tang = -0.1;
+    B(tlen, 0.5, 3.4, 0xd9d2c2, tx, 5.9, tz, 0, tang, 0.045);  // roof
+    B(tlen, 0.45, 3.4, 0xb9ac94, tx, 3.1, tz, 0, tang, 0.045); // deck
+    GL(tlen, 2.2, 0.16, 0xa8d8f0, tx, 4.55, tz + 1.62, 0, tang, 0.045);
+    GL(tlen, 2.2, 0.16, 0xa8d8f0, tx, 4.55, tz - 1.62, 0, tang, 0.045);
+    for (var pi = 0; pi < 5; pi++) B(0.55, 3.1, 0.55, 0x8d979c, tx - 8 + pi * 4, 1.55, tz + (pi - 2) * -0.4);
+    B(3.6, 3.4, 4.2, 0xe6dcc4, 3.5, 1.7, 0);                   // MTR-side portal
+    // AC1 楊建文學術樓: stepped brick-red terraces + atrium glass
+    B(24, 4.5, 15, 0xa8543c, 36, 2.25, -10);
+    B(20, 4.5, 13, 0xb25a40, 36, 6.75, -10.6);
+    B(16, 4.5, 11, 0xa8543c, 36, 11.25, -11.2);
+    B(12, 3.6, 9, 0x9c4c36, 36, 15.3, -11.8);
+    GL(9, 12.5, 0.3, 0x9fd4e8, 36, 6.6, -2.35);                // atrium glass front
+    floors(24, 15, 36, -10, 2, 2.1, 0.4, 0x2c2c34);
+    B(24.6, 0.7, 15.6, 0x7c3a28, 36, 4.7, -10);                 // terrace lips
+    B(20.6, 0.7, 13.6, 0x7c3a28, 36, 9.2, -10.6);
+    // 邵逸夫圖書館 Run Run Shaw Library: low platform in front of AC1
+    B(17, 3.2, 8, 0xc8b498, 36, 1.6, 1.5);
+    GL(15.5, 2.0, 0.25, 0x8fc8e8, 36, 1.7, 5.6);
+    B(17.6, 0.55, 8.6, 0x8a6a4a, 36, 3.45, 1.5);
+    // AC2 / AC3 / AC4
+    B(13, 11, 10, 0xd3d8dc, 24, 5.5, 8); floors(13, 10, 24, 8, 5, 2.1, 0.4, 0x33506e);
+    B(13.6, 0.8, 10.6, 0x9aa6ae, 24, 11.3, 8);
+    B(13, 16, 10, 0xc4ccd2, 39, 8, 8.5); floors(13, 10, 39, 8.5, 7, 2.15, 0.4, 0x2c4258);
+    B(13.6, 0.8, 10.6, 0x8a96a0, 39, 16.3, 8.5);
+    GL(4.5, 15, 0.25, 0x9fd4e8, 39, 8, 13.65);                 // AC3 glass spine
+    B(12, 9, 10, 0xf2f0ea, 52, 4.5, -10); floors(12, 10, 52, -10, 4, 2.1, 0.4, 0x4a6a84);
+    B(12.6, 0.8, 10.6, 0xb8c0c6, 52, 9.3, -10);
+    // 學生宿舍 dormitories: three slim cream towers
+    [-14, -4, 6].forEach(function (dz, i) {
+      var dx = 62, dh = 17 - i * 2;
+      B(7, dh, 7, 0xf5ecd8, dx, dh / 2, dz);
+      floors(7, 7, dx, dz, Math.floor(dh / 2.1), 2.1, 0.4, 0x5a4a3a);
+      B(7.6, 0.7, 7.6, 0xa8543c, dx, dh + 0.3, dz);
+    });
+    // CMC 創意媒體中心: white irregular faceted crystal
+    B(9, 13, 9, 0xf4f6f8, 16, 6.5, 9, 0, 0.5, 0.1);
+    B(7, 10, 7, 0xe8edf2, 19.5, 5, 7, 0.12, -0.4, -0.14);
+    B(5.5, 7, 5.5, 0xffffff, 14, 15.5, 10, 0, 0.9, 0.22);
+    GL(6, 9, 0.25, 0xa8d8f0, 16.5, 6, 13.4, 0, 0.5, 0.1);
+    // Campus trees (box canopies, merged) + lamp posts along road
+    for (var ti = 0; ti < 14; ti++) {
+      var gx = -18 + ti * 6.2, gz = ti % 2 ? 11.5 : -16.5;
+      B(0.35, 1.8, 0.35, 0x5d4028, gx, 0.9, gz);
+      B(2.1, 2.1, 2.1, ti % 3 ? 0x3f7040 : 0x4d854b, gx, 2.9, gz, 0, ti * 0.4, 0);
+    }
+    for (var li2 = 0; li2 < 7; li2++) B(0.18, 3.4, 0.18, 0x9fb4c4, -16 + li2 * 12, 1.7, 12.4);
+    var solid = mergedBoxes(P); solid.matrixAutoUpdate = false; g.add(solid);
+    var glass = mergedBoxes(G, new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false }));
+    glass.matrixAutoUpdate = false; g.add(glass);
+    g.userData.parts = P.length + G.length;
+    var t1 = textSprite('香港城市大學', 1.05, 'rgba(124,44,28,0.92)', 'CityUHK · AC1-AC4');
+    t1.position.set(36, 20.5, -8); g.add(t1);
+    var t2 = textSprite('又一城', 0.95, 'rgba(20,83,45,0.92)', 'Festival Walk');
+    t2.position.set(-8, 14.5, -4); g.add(t2);
+    var t3 = textSprite('時光隧道', 0.7, 'rgba(16,70,58,0.9)', '往城大');
+    t3.position.set(13, 8.6, -1); g.add(t3);
+  })();
+
   // ---------- Avatars (detailed characters; memberIdx adds leader props) ----------
   function buildAvatar(c, memberIdx) {
     var g = new THREE.Group();
@@ -3191,6 +3287,7 @@
     labelTimer += dt;
     if (labelTimer > 0.25) {
       labelTimer = 0;
+      if (cityuCluster) cityuCluster.visible = camera.position.distanceTo(cityuCluster.position) < 320; // GG OASA LOD
       var cands = [];
       for (var li = 0; li < labelSprites.length; li++) {
         var sp = labelSprites[li];
