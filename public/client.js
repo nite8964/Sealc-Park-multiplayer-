@@ -964,7 +964,8 @@
   // Marcus design note: style over size — every prop is a recognisable HK cue
   // (red taxis, green minibuses, tram, tactile paving, TC signage, banyans).
   var crowdParts = null, crowdWalkers = [], trafficVehicles = [], tramGroup = null,
-      trafficLights = [], birds = [], clouds = [], junkBoat = null, buoys = [];
+      trafficLights = [], birds = [], clouds = [], junkBoat = null, buoys = [],
+      scaffoldLights = [];
 
   function signPlane(w, h, draw) {
     var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
@@ -1438,6 +1439,105 @@
     });
   })();
 
+  // Bamboo scaffolding 竹棚 + green safety netting — Hong Kong's signature
+  // construction look: lashed bamboo poles, diagonal braces, work platforms,
+  // hoarding with bilingual site boards, blinking amber warning lights.
+  (function bambooScaffolding() {
+    var netTex = canvasTex(128, 128, function (g) {
+      g.clearRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(24,110,64,.95)'; g.lineWidth = 3;
+      for (var i = 0; i <= 128; i += 16) {
+        g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.stroke();
+        g.beginPath(); g.moveTo(0, i); g.lineTo(128, i); g.stroke();
+      }
+      g.fillStyle = 'rgba(18,84,50,.28)'; g.fillRect(0, 0, 128, 128);
+    });
+    netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
+    function scaffoldBuilding(cx, cz, w, d, h, faceDir, label) {
+      var g = new THREE.Group(); g.position.set(cx, 0, cz); scene.add(g);
+      // building behind the scaffold (weathered facade, some lit windows)
+      var body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshLambertMaterial({ map: facadeTexture('#8d99a4', '#5c686f', 0.3, 7, 16, 'rgba(220,228,235,.5)') }));
+      body.position.y = h / 2; g.add(body);
+      box(w + 0.5, 0.7, d + 0.5, 0x6d777d, 0, h + 0.3, 0, g); // parapet
+      // bamboo poles: instanced thin boxes (verticals, ledgers, diagonals)
+      var poles = [];
+      var fx = w / 2 + 1.1, fz = faceDir * (d / 2 + 1.1), step = 2.2, lift = 2.6;
+      for (var x = -fx; x <= fx + 0.01; x += step)
+        poles.push([x, h / 2, fz, 0, 0, 0, h]);                       // front verticals
+      for (var z = -d / 2; z <= d / 2 + 0.01; z += step) {
+        poles.push([-fx, h / 2, z, 0, 0, 0, h]);                      // side verticals
+        poles.push([fx, h / 2, z, 0, 0, 0, h]);
+      }
+      for (var y = lift; y <= h + 0.01; y += lift) {
+        poles.push([0, y, fz, 0, 0, Math.PI / 2, w + 2.2]);          // front ledgers
+        poles.push([-fx, y, 0, Math.PI / 2, 0, 0, d + 2.2]);         // side ledgers
+        poles.push([fx, y, 0, Math.PI / 2, 0, 0, d + 2.2]);
+      }
+      for (var bx = -fx; bx < fx - step; bx += step * 2)             // diagonal braces
+        for (var by = lift; by < h - lift; by += lift * 2)
+          poles.push([bx + step, by + lift, fz, 0, 0, Math.atan2(step * 2, lift * 2),
+            Math.sqrt(step * step * 4 + lift * lift * 4)]);
+      var inst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 1, 0.14),
+        mat(0xc8a86a), poles.length);
+      var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(),
+          e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
+      poles.forEach(function (p, i) {
+        e.set(p[3], p[4], p[5]); q.setFromEuler(e);
+        v.set(p[0], p[1], p[2]); s.set(1, p[6], 1);
+        m4.compose(v, q, s); inst.setMatrixAt(i, m4);
+      });
+      g.add(inst);
+      // green safety netting on front + sides (semi-transparent mesh)
+      function net(nw, nh, nx, ny, nz, ry) {
+        var t = netTex.clone(); t.needsUpdate = true;
+        t.repeat.set(Math.round(nw / 2), Math.round(nh / 2));
+        var m = new THREE.Mesh(new THREE.PlaneGeometry(nw, nh),
+          new THREE.MeshLambertMaterial({ map: t, transparent: true, opacity: 0.82,
+            side: THREE.DoubleSide, depthWrite: false }));
+        m.position.set(nx, ny, nz); m.rotation.y = ry; g.add(m);
+      }
+      net(w + 2.2, h, 0, h / 2, fz + faceDir * 0.16, faceDir > 0 ? 0 : Math.PI);
+      net(d + 2.2, h, -fx - 0.16, h / 2, 0, -Math.PI / 2);
+      net(d + 2.2, h, fx + 0.16, h / 2, 0, Math.PI / 2);
+      // work platforms + two workers in hard hats / hi-vis
+      [0.38, 0.68].forEach(function (frac, pi) {
+        var py = h * frac;
+        box(w + 2.0, 0.14, 1.0, 0xa8895c, 0, py, fz - faceDir * 0.4, g);
+        var wx = (pi ? 1 : -1) * w * 0.26, wz = fz - faceDir * 0.4;
+        box(0.52, 0.85, 0.34, 0xd8e021, wx, py + 0.95, wz, g);       // hi-vis torso
+        box(0.44, 0.62, 0.3, 0x33404e, wx, py + 0.38, wz, g);        // legs
+        var head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), mat(0xe8b48c));
+        head.position.set(wx, py + 1.58, wz); g.add(head);
+        var hat = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+          mat(0xf2c618));
+        hat.position.set(wx, py + 1.64, wz); g.add(hat);             // yellow hard hat
+      });
+      // site hoarding + bilingual boards + amber warning lights
+      var hz = faceDir * (d / 2 + 3.4);
+      box(w + 6, 2.4, 0.18, 0x1d5c46, 0, 1.2, hz, g);
+      [-1, 1].forEach(function (sd) { box(0.18, 2.4, 3.4, 0x1d5c46, sd * (w / 2 + 3), 1.2, hz - faceDir * 1.7, g); });
+      var board = tcSign(7.5, 1.7, '#f4f6f4', '#14532d',
+        ['工程進行中', 'Construction in Progress'], '#14532d');
+      board.position.set(-w * 0.18, 1.25, hz + faceDir * 0.12);
+      if (faceDir < 0) board.rotation.y = Math.PI;
+      g.add(board);
+      var permit = tcSign(4.6, 1.7, '#ffffff', '#22262c',
+        [label, '承建商 Contractor: Sealc Construction'], '#c8102e');
+      permit.position.set(w * 0.3, 1.25, hz + faceDir * 0.12);
+      if (faceDir < 0) permit.rotation.y = Math.PI;
+      g.add(permit);
+      for (var lx = -w / 2 - 2; lx <= w / 2 + 2; lx += 4.4) {
+        var lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xffa018 }));
+        lamp.position.set(lx, 2.62, hz); g.add(lamp);
+        scaffoldLights.push(lamp);
+      }
+    }
+    scaffoldBuilding(-72, -42, 16, 12, 31, 1, '中環大廈外牆維修');
+    scaffoldBuilding(74, 120, 15, 11, 27, -1, '尖沙咀大廈翻新工程');
+  })();
+
   // Atmosphere: drifting clouds, birds, soft shadows
   (function atmosphere() {
     var cloudTex = canvasTex(256, 128, function (g) {
@@ -1497,6 +1597,13 @@
       if (tu.x < -78) { tu.x = -78; tu.dir = 1; }
       tramGroup.position.x = tu.x;
       tramGroup.rotation.y = tu.dir > 0 ? 0 : Math.PI;
+    }
+    // bamboo-scaffold hoarding warning lights blink amber
+    if (scaffoldLights.length) {
+      var blink = (t % 1.2) < 0.6;
+      scaffoldLights.forEach(function (l, i) {
+        l.material.color.setHex(((i % 2 === 0) === blink) ? 0xffa018 : 0x6b4a10);
+      });
     }
     // traffic light cycle: green 9s, amber 1.6s, red 9s
     var cyc = t % 19.6;
