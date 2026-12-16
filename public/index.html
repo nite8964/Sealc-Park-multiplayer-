@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Sealc Park 多人版</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; background: #0b1626; color: #fff; }
+  #scene { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  /* Waking / loading screen */
+  #waking { position: fixed; inset: 0; background: linear-gradient(180deg,#0b1626,#123); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 50; text-align: center; padding: 24px; }
+  #waking h1 { font-size: 30px; letter-spacing: 2px; }
+  #waking p { color: #bcd; font-size: 15px; line-height: 1.6; max-width: 420px; }
+  .spin { width: 44px; height: 44px; border: 4px solid #2a4a6b; border-top-color: #6cf; border-radius: 50%; animation: sp 0.9s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+
+  /* Character select */
+  #select { position: fixed; inset: 0; background: rgba(8,18,34,.92); z-index: 40; display: none; flex-direction: column; align-items: center; padding: 18px 14px; overflow-y: auto; }
+  #select h1 { font-size: 26px; margin: 6px 0 2px; }
+  #select .sub { color: #bcd; font-size: 14px; margin-bottom: 14px; }
+  #chars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; width: 100%; max-width: 640px; }
+  @media (max-width: 560px) { #chars { grid-template-columns: repeat(3, 1fr); } }
+  .charCard { background: #16283f; border: 2px solid #2a4a6b; border-radius: 14px; padding: 8px 4px 6px; text-align: center; cursor: pointer; }
+  .charCard.sel { border-color: #ffd75e; background: #1e3a5c; }
+  .charCard canvas { margin: 0 auto; }
+  .charCard .cname { font-size: 13px; margin-top: 2px; }
+  #nameRow { display: flex; gap: 10px; margin-top: 16px; width: 100%; max-width: 640px; }
+  #nameInput { flex: 1; font-size: 17px; padding: 12px 14px; border-radius: 12px; border: 2px solid #2a4a6b; background: #0f2038; color: #fff; outline: none; }
+  #enterBtn { font-size: 17px; font-weight: 700; padding: 12px 26px; border-radius: 12px; border: none; background: #ffd75e; color: #223; cursor: pointer; }
+  #shuffleBtn { margin-top: 10px; background: none; border: 1px solid #2a4a6b; color: #bcd; border-radius: 10px; padding: 7px 16px; font-size: 14px; cursor: pointer; }
+
+  /* HUD */
+  #hud { position: fixed; top: 0; left: 0; right: 0; display: none; justify-content: space-between; align-items: flex-start; padding: 10px 12px; z-index: 20; pointer-events: none; }
+  .pill { background: rgba(10,24,44,.72); border: 1px solid rgba(120,180,255,.35); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+  #hint { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 20; display: none; white-space: nowrap; }
+  @media (max-width: 700px) { #hint { display: none !important; } }
+
+  #actionBtn { position: fixed; right: 16px; bottom: 96px; z-index: 25; display: none; font-size: 16px; font-weight: 700; padding: 14px 20px; border-radius: 999px; border: none; background: #ffd75e; color: #223; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+
+  /* Joystick */
+  #joy { position: fixed; left: 18px; bottom: 22px; width: 118px; height: 118px; border-radius: 50%; background: rgba(20,40,70,.45); border: 2px solid rgba(140,190,255,.4); z-index: 25; display: none; touch-action: none; }
+  #joyKnob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; border-radius: 50%; background: rgba(180,220,255,.75); transform: translate(-50%,-50%); }
+
+  /* Member panel */
+  #memberPanel { position: fixed; right: 12px; top: 56px; width: min(330px, calc(100vw - 24px)); background: rgba(10,24,44,.94); border: 1px solid rgba(120,180,255,.4); border-radius: 16px; padding: 14px; z-index: 30; display: none; }
+  #memberPanel h3 { font-size: 17px; }
+  #memberPanel .role { color: #9fc3e8; font-size: 13px; margin: 2px 0 8px; }
+  #memberLog { height: 150px; overflow-y: auto; background: rgba(0,0,0,.3); border-radius: 10px; padding: 8px; font-size: 14px; line-height: 1.55; margin-bottom: 8px; }
+  #memberLog .me { color: #ffd75e; }
+  #memberLog .sys { color: #8fb8dd; font-size: 12px; }
+  #cmdRow { display: flex; gap: 8px; }
+  #cmdInput { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #2a4a6b; background: #0f2038; color: #fff; font-size: 15px; outline: none; }
+  #cmdSend, #memberClose { padding: 10px 14px; border-radius: 10px; border: none; background: #2f6fb4; color: #fff; font-size: 15px; cursor: pointer; }
+  #memberClose { background: #33475e; margin-top: 8px; width: 100%; }
+
+  #towerBar { position: fixed; top: 52px; left: 12px; z-index: 20; display: none; flex-direction: column; gap: 6px; }
+  #towerBar button { background: rgba(10,24,44,.72); color: #dceeff; border: 1px solid rgba(120,180,255,.35); border-radius: 10px; padding: 6px 12px; font-size: 13px; text-align: left; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<div id="waking">
+  <h1>Sealc Park</h1>
+  <div class="spin"></div>
+  <p id="wakeText">連接緊伺服器…</p>
+</div>
+
+<div id="select">
+  <h1>揀你嘅角色</h1>
+  <div class="sub">入園之前揀一個角色，再寫你嘅名（其他訪客會見到）</div>
+  <div id="chars"></div>
+  <button id="shuffleBtn">換一批角色</button>
+  <div id="nameRow">
+    <input id="nameInput" maxlength="16" placeholder="你嘅名">
+    <button id="enterBtn">入園</button>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="pill" id="countPill">園內訪客：1</div>
+  <div class="pill" id="ferryPill">天星小輪</div>
+</div>
+<div id="towerBar"></div>
+<div id="hint" class="pill">WASD 行路 · 拖動轉鏡頭 · E 上車/落車/上船 · 撳成員派指令（模擬）</div>
+<button id="actionBtn"></button>
+<div id="joy"><div id="joyKnob"></div></div>
+
+<div id="memberPanel">
+  <h3 id="memberName"></h3>
+  <div class="role" id="memberRole"></div>
+  <div id="memberLog"></div>
+  <div id="cmdRow">
+    <input id="cmdInput" maxlength="80" placeholder="俾指令佢（模擬，唔儲存）">
+    <button id="cmdSend">傳送</button>
+  </div>
+  <button id="memberClose">關閉</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script src="client.js"></script>
+</body>
+</html>

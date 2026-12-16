@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.19.2","socket.io":"^4.7.5"},"description":"Sealc Park real-multiplayer showcase for Render free tier. In-memory only, no database.","devDependencies":{"socket.io-client":"^4.7.5"},"engines":{"node":">=18"},"main":"server.js","name":"sealc-park-multiplayer","scripts":{"start":"node server.js"},"version":"1.0.0"}
