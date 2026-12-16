@@ -965,7 +965,7 @@
   // (red taxis, green minibuses, tram, tactile paving, TC signage, banyans).
   var crowdParts = null, crowdWalkers = [], trafficVehicles = [], tramGroup = null,
       trafficLights = [], birds = [], clouds = [], junkBoat = null, buoys = [],
-      scaffoldLights = [];
+      scaffoldLights = [], daiPaiFlames = [], steamPuffs = [], chefArms = [];
 
   function signPlane(w, h, draw) {
     var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
@@ -1538,6 +1538,213 @@
     scaffoldBuilding(74, 120, 15, 11, 27, -1, '尖沙咀大廈翻新工程');
   })();
 
+  // Dai pai dong 大牌檔 strip (Stanley Street, Central style) — reference:
+  // green-painted steel kitchen (1950s Urban Council green), foldable panels,
+  // canvas cover on stands, folding tables + red plastic stools spilling into
+  // the street, wok over open flame （鑊氣）, handwritten menu strips, shared
+  // tables. Sources: en.wikipedia.org/wiki/Dai_pai_dong; cantoneseguy.com
+  // dai pai dong history (green tin roof, folding frame, plastic stools).
+  (function daiPaiDong() {
+    var steamTex = canvasTex(64, 64, function (g) {
+      var gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+      gr.addColorStop(0, 'rgba(255,255,255,.85)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    });
+    var awningTex = canvasTex(128, 128, function (g) {
+      for (var i = 0; i < 8; i++) {
+        g.fillStyle = i % 2 ? '#e8e2d2' : '#1e6e52';
+        g.fillRect(i * 16, 0, 16, 128);
+      }
+      g.fillStyle = 'rgba(90,80,60,.18)'; g.fillRect(0, 90, 128, 38); // grime
+    });
+    awningTex.wrapS = awningTex.wrapT = THREE.RepeatWrapping;
+    var GREEN = 0x17573c, GREEN_D = 0x0f4029, RED = 0xd8261c;
+    function stool(parent, x, z, ry) {
+      var s = new THREE.Group(); s.position.set(x, 0, z); s.rotation.y = ry || 0;
+      parent.add(s);
+      box(0.46, 0.07, 0.46, RED, 0, 0.47, 0, s);
+      [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].forEach(function (p) {
+        box(0.07, 0.47, 0.07, 0xb01e16, p[0], 0.23, p[1], s);
+      });
+      return s;
+    }
+    function diner(parent, x, z, ry, shirt) {
+      var d = new THREE.Group(); d.position.set(x, 0, z); d.rotation.y = ry;
+      parent.add(d);
+      stool(d, 0, 0, 0);
+      box(0.44, 0.62, 0.3, shirt, 0, 0.86, -0.04, d);              // torso
+      var head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), mat(0xe8b48c));
+      head.position.set(0, 1.38, 0); d.add(head);
+      box(0.4, 0.14, 0.42, 0x2c2c30, 0, 1.52, -0.03, d);           // hair
+      [-0.13, 0.13].forEach(function (lx) {
+        box(0.15, 0.15, 0.5, 0x3a4450, lx, 0.52, 0.28, d);         // thighs
+        box(0.14, 0.48, 0.14, 0x3a4450, lx, 0.26, 0.5, d);         // shins
+        var arm = box(0.12, 0.12, 0.52, shirt, lx * 2.1, 0.98, 0.3, d);
+        arm.rotation.x = 0.35;                                     // reaching to table
+      });
+    }
+    function tableSet(parent, x, z, seedOff) {
+      var t = new THREE.Group(); t.position.set(x, 0, z); parent.add(t);
+      var top = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.06, 18),
+        mat(0xe9e4d6));
+      top.position.y = 0.78; t.add(top);                           // folding round table
+      [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].forEach(function (p) {
+        var leg = box(0.06, 0.8, 0.06, 0x6a737c, p[0], 0.39, p[1], t);
+        leg.rotation.z = p[0] > 0 ? 0.18 : -0.18;
+      });
+      for (var bi = 0; bi < 4; bi++) {                             // enamel bowls + dishes
+        var ba = bi * 1.7 + seedOff;
+        var bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.09, 0.09, 10),
+          mat(bi % 2 ? 0xf4f1e8 : 0x2a5a9e));
+        bowl.position.set(Math.cos(ba) * 0.48, 0.86, Math.sin(ba) * 0.48); t.add(bowl);
+      }
+      var plate = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.05, 14),
+        mat(0xf4f1e8));
+      plate.position.y = 0.84; t.add(plate);                       // shared 小炒 plate
+      box(0.42, 0.09, 0.42, 0x8a5a2a, 0, 0.9, 0, t);               // stir-fry mound
+      [-0.62, 0.58].forEach(function (bx) {                        // green beer bottles
+        var bot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.34, 8),
+          mat(0x1e6e3c, { emissive: 0x0a3018, emissiveIntensity: 0.5 }));
+        bot.position.set(bx, 0.98, 0.3); t.add(bot);
+        var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.14, 8),
+          mat(0x1e6e3c));
+        neck.position.set(bx, 1.2, 0.3); t.add(neck);
+      });
+      var shirts = [0xd8d3c8, 0x3c5a7a, 0x7a3c3c, 0x4a6e4a];
+      for (var di = 0; di < 3; di++) {
+        var da = di * 2.15 + seedOff;
+        diner(t, Math.cos(da) * 1.25, Math.sin(da) * 1.25,
+          Math.atan2(-Math.cos(da), -Math.sin(da)), shirts[(di + seedOff) % 4]);
+      }
+      stool(t, 1.35, 0.9, 0.6);                                    // spare stool
+    }
+    function stall(zc, name, dishes, seedOff) {
+      var g = new THREE.Group();
+      g.position.set(47, 0, zc); g.rotation.y = -Math.PI / 2;     // front faces -x street
+      scene.add(g);
+      // green tin kitchen body + sloped corrugated roof
+      box(5.0, 2.5, 2.6, GREEN, 0, 1.25, 0, g);
+      box(5.0, 0.9, 0.12, GREEN_D, 0, 0.45, 1.32, g);              // lower front panel
+      var roof = box(5.5, 0.14, 3.3, 0, 0, 2.72, 0.25, g,
+        new THREE.MeshLambertMaterial({ map: awningTex }));
+      roof.rotation.x = 0.16;
+      [-1, 1].forEach(function (sd) {                              // foldable side panels, open
+        var panel = box(0.1, 2.3, 1.7, GREEN_D, sd * 2.85, 1.2, 1.5, g);
+        panel.rotation.y = sd * 0.7;
+      });
+      // open kitchen counter with wok station + soup pot
+      box(4.6, 0.12, 0.9, 0x8a97a4, 0, 1.06, 1.55, g);            // steel counter
+      var burner = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.6, 0.95, 12),
+        mat(0x3a3f45));
+      burner.position.set(-1.3, 0.55, 1.9); g.add(burner);
+      var wok = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.34, 0.3, 16),
+        mat(0x1c1e22));
+      wok.position.set(-1.3, 1.22, 1.9); g.add(wok);
+      box(0.7, 0.06, 0.09, 0x1c1e22, -0.62, 1.3, 1.9, g);          // wok handle
+      var flame = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.85, 12),
+        new THREE.MeshBasicMaterial({ color: 0xff7a18, transparent: true, opacity: 0.75 }));
+      flame.position.set(-1.3, 1.05, 1.9); g.add(flame);
+      var flameIn = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.6, 10),
+        new THREE.MeshBasicMaterial({ color: 0xffd23e, transparent: true, opacity: 0.85 }));
+      flameIn.position.set(-1.3, 1.02, 1.9); g.add(flameIn);
+      daiPaiFlames.push({ outer: flame, inner: flameIn, phase: seedOff * 2.3 });
+      var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.8, 14),
+        mat(0xb8c0c8));
+      pot.position.set(1.15, 1.5, 1.55); g.add(pot);               // big soup pot
+      var lid = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.08, 14),
+        mat(0x9aa6ae));
+      lid.position.set(1.15, 1.94, 1.55); lid.rotation.z = 0.14; g.add(lid);
+      g.updateMatrixWorld(true);
+      // steam puffs over wok + pot (world-space sprites, animated)
+      [[-1.3, 1.9], [1.15, 1.55]].forEach(function (sp) {
+        for (var pi = 0; pi < 3; pi++) {
+          var puff = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: steamTex, transparent: true, opacity: 0.4, depthWrite: false }));
+          puff.scale.set(0.9, 0.9, 1);
+          var wp = new THREE.Vector3(sp[0], 1.7, sp[1]);
+          g.localToWorld(wp);
+          puff.position.copy(wp);
+          scene.add(puff);
+          steamPuffs.push({ sprite: puff, base: wp.clone(), phase: pi / 3 + seedOff * 0.37 });
+        }
+      });
+      // chef in white vest tossing the wok
+      var chef = new THREE.Group(); chef.position.set(-1.3, 0, 0.95); g.add(chef);
+      box(0.46, 0.68, 0.32, 0xf0ece2, 0, 1.05, 0, chef);
+      box(0.48, 0.5, 0.06, 0xd8d3c8, 0, 0.95, 0.19, chef);         // apron
+      var chead = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), mat(0xe8b48c));
+      chead.position.y = 1.62; chef.add(chead);
+      box(0.42, 0.16, 0.42, 0xf4f1e8, 0, 1.8, 0, chef);            // chef cap
+      box(0.44, 0.75, 0.34, 0x2e343c, 0, 0.38, 0, chef);
+      var armR = new THREE.Group(); armR.position.set(0.3, 1.3, 0.1); chef.add(armR);
+      box(0.13, 0.13, 0.62, 0xe8b48c, 0, -0.05, 0.3, armR);
+      chefArms.push({ arm: armR, phase: seedOff * 1.9 });
+      var armL = box(0.13, 0.13, 0.55, 0xe8b48c, -0.34, 1.18, 0.32, chef);
+      armL.rotation.x = 0.3;
+      // gas cylinders, crates, stacked stools, bucket
+      [-2.15, -1.72].forEach(function (gx) {
+        var cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.85, 10),
+          mat(0x5a6e62));
+        cyl.position.set(gx, 0.43, 2.15); g.add(cyl);
+        box(0.12, 0.14, 0.12, 0xc8a83a, gx, 0.93, 2.15, g);
+      });
+      [0x2a6ec9, 0xd86a1e, 0x2a6ec9].forEach(function (cc, ci) {
+        box(0.72, 0.34, 0.52, cc, 2.25, 0.18 + ci * 0.36, 2.0, g);
+      });
+      for (var si2 = 0; si2 < 4; si2++)
+        box(0.46, 0.09, 0.46, RED, 2.3, 0.5 + si2 * 0.13, 1.15, g); // stacked red stools
+      var bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.45, 10),
+        mat(0xc0392b));
+      bucket.position.set(0.2, 0.23, 2.25); g.add(bucket);
+      // name board + big-licence plaque + handwritten menu strips
+      var board = tcSign(4.4, 1.0, '#0f4029', '#ffd75e', [name], '#ffd75e');
+      board.position.set(0, 3.35, 1.05); g.add(board);
+      var plaque = tcSign(1.15, 1.45, '#f4f1e8', '#22262c',
+        ['大牌檔', '牌照', 'No.' + (17 + seedOff)], '#c8102e');
+      plaque.position.set(2.05, 1.85, 1.38); g.add(plaque);
+      var menu = signPlane(1.7, 2.0, function (c, W, H) {
+        c.fillStyle = '#f6efdc'; c.fillRect(0, 0, W, H);
+        c.fillStyle = '#22262c'; c.textAlign = 'left'; c.textBaseline = 'middle';
+        c.font = 'bold ' + Math.round(H / 9) + 'px "PingFang TC","Microsoft JhengHei",sans-serif';
+        dishes.forEach(function (dish, di2) {
+          c.fillText(dish, 14, H * (di2 + 0.7) / (dishes.length + 0.4), W - 24);
+        });
+      });
+      menu.position.set(-2.0, 1.8, 1.38); g.add(menu);
+      // canvas awning on four poles over the tables + bare bulbs
+      var awn = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.6),
+        new THREE.MeshLambertMaterial({ map: awningTex, side: THREE.DoubleSide }));
+      awn.rotation.x = -Math.PI / 2 + 0.22;
+      awn.position.set(0, 3.05, 3.6); g.add(awn);
+      [[-2.6, 2.1], [2.6, 2.1], [-2.6, 5.2], [2.6, 5.2]].forEach(function (pp) {
+        var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.0, 6),
+          mat(0x6a737c));
+        pole.position.set(pp[0], 1.5, pp[1]); g.add(pole);
+      });
+      box(5.2, 0.03, 0.03, 0x22262c, 0, 2.78, 5.15, g);            // bulb wire
+      for (var bu = -2.2; bu <= 2.2; bu += 1.1) {
+        var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+        bulb.position.set(bu, 2.66, 5.15); g.add(bulb);
+      }
+      // folding tables spilling toward the street, shared by strangers
+      tableSet(g, -1.55, 4.1, seedOff);
+      tableSet(g, 1.65, 4.35, seedOff + 2);
+    }
+    stall(5, '榮記大排檔', ['干炒牛河 $58', '椒鹽鮮魷 $88', '豉汁炒蜆 $78', '小炒皇 $72'], 0);
+    stall(11, '昌記小炒', ['咕嚕肉 $68', '椒鹽豬扒 $72', '蒜蓉炒菜心 $48', '老火湯 $28'], 1);
+    stall(17, '明記粉麵', ['雲吞麵 $42', '牛腩撈麵 $52', '及第粥 $38', '凍檸茶 $18'], 2);
+    // Stanley Street plate at the strip entrance
+    var spPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.2, 6),
+      mat(0x5a6a76));
+    spPole.position.set(41.8, 1.6, 1.6); scene.add(spPole);
+    var spPlate = tcSign(4.1, 1.15, '#14509e', '#ffffff',
+      ['士丹利街', 'Stanley Street'], '#ffffff');
+    spPlate.position.set(41.8, 3.0, 1.6); spPlate.rotation.y = -Math.PI / 2;
+    scene.add(spPlate);
+  })();
+
   // Atmosphere: drifting clouds, birds, soft shadows
   (function atmosphere() {
     var cloudTex = canvasTex(256, 128, function (g) {
@@ -1605,6 +1812,25 @@
         l.material.color.setHex(((i % 2 === 0) === blink) ? 0xffa018 : 0x6b4a10);
       });
     }
+    // dai pai dong: wok flame flicker （鑊氣）, rising steam, chef tossing
+    daiPaiFlames.forEach(function (f) {
+      var fl = 1 + Math.sin(t * 23 + f.phase) * 0.22 + Math.sin(t * 41 + f.phase * 2) * 0.12;
+      f.outer.scale.set(1, fl, 1);
+      f.inner.scale.set(1, 2 - fl, 1);
+    });
+    steamPuffs.forEach(function (p) {
+      var cyc2 = (t * 0.32 + p.phase) % 1;
+      p.sprite.position.set(
+        p.base.x + Math.sin(t * 1.7 + p.phase * 9) * 0.22 * cyc2,
+        p.base.y + cyc2 * 2.1,
+        p.base.z + cyc2 * 0.35);
+      var sc = 0.8 + cyc2 * 1.5;
+      p.sprite.scale.set(sc, sc, 1);
+      p.sprite.material.opacity = 0.42 * (1 - cyc2);
+    });
+    chefArms.forEach(function (c) {
+      c.arm.rotation.x = Math.sin(t * 5.2 + c.phase) * 0.38 - 0.15;
+    });
     // traffic light cycle: green 9s, amber 1.6s, red 9s
     var cyc = t % 19.6;
     var phase = cyc < 9 ? 'green' : cyc < 10.6 ? 'amber' : 'red';
