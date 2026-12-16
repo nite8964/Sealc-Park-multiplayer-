@@ -80,8 +80,9 @@
   });
 
   // ---------- Renderer / scene (藍調黃昏 default, like the Muse space) ----------
-  var renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  var maxPR = Math.min(window.devicePixelRatio || 1, 1.5), curPR = maxPR;
+  renderer.setPixelRatio(curPR);
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -433,25 +434,29 @@
       gr.addColorStop(1, 'rgba(255,180,90,0)');
       g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     });
-    function lamp(x, z) {
-      var g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
-      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 4.4, 6), mat(0x33424f));
-      pole.position.y = 2.2; g.add(pole);
-      var head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffe2ae }));
-      head.position.y = 4.5; g.add(head);
+    var lampSpots = [];
+    for (var lx = -72; lx <= 72; lx += 16) { if (Math.abs(lx) > 10) lampSpots.push([lx, 43.2]); lampSpots.push([lx + 8, 19.6]); }
+    var poleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.1, 4.4, 6), mat(0x33424f), lampSpots.length);
+    var headInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffe2ae }), lampSpots.length);
+    lampSpots.forEach(function (sp, i) {
+      m4.compose(new THREE.Vector3(sp[0], 2.2, sp[1]), q, one); poleInst.setMatrixAt(i, m4);
+      m4.compose(new THREE.Vector3(sp[0], 4.5, sp[1]), q, one); headInst.setMatrixAt(i, m4);
       var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0.85, depthWrite: false }));
-      glow.scale.set(3.4, 3.4, 1); glow.position.y = 4.5; g.add(glow);
+      glow.scale.set(3.4, 3.4, 1); glow.position.set(sp[0], 4.5, sp[1]); scene.add(glow);
       lampGlows.push(glow);
-    }
-    for (var lx = -72; lx <= 72; lx += 16) { if (Math.abs(lx) > 10) lamp(lx, 43.2); lamp(lx + 8, 19.6); }
-    for (var bx = -60; bx <= 60; bx += 20) { // benches facing the harbour
-      if (Math.abs(bx) < 12) continue;
-      box(3.2, 0.16, 0.9, 0x8a6a48, bx, 0.55, 41.6);
-      box(3.2, 0.7, 0.14, 0x8a6a48, bx, 0.95, 41.15);
-      box(0.18, 0.55, 0.8, 0x4a4a4a, bx - 1.3, 0.27, 41.6);
-      box(0.18, 0.55, 0.8, 0x4a4a4a, bx + 1.3, 0.27, 41.6);
-    }
+    });
+    scene.add(poleInst); scene.add(headInst);
+    var benchX = [];
+    for (var bx = -60; bx <= 60; bx += 20) if (Math.abs(bx) >= 12) benchX.push(bx);
+    [[3.2,0.16,0.9,0x8a6a48,0,0.55,41.6],[3.2,0.7,0.14,0x8a6a48,0,0.95,41.15],
+     [0.18,0.55,0.8,0x4a4a4a,-1.3,0.27,41.6],[0.18,0.55,0.8,0x4a4a4a,1.3,0.27,41.6]].forEach(function (part) {
+      var inst = new THREE.InstancedMesh(new THREE.BoxGeometry(part[0], part[1], part[2]), mat(part[3]), benchX.length);
+      benchX.forEach(function (x, i) {
+        m4.compose(new THREE.Vector3(x + part[4], part[5], part[6]), q, one); inst.setMatrixAt(i, m4);
+      });
+      scene.add(inst);
+    });
   })();
 
   // Plaza fountain (Statue Square style) + flag poles
@@ -1189,7 +1194,7 @@
   }
 
   // ---------- Main loop ----------
-  var lastT = performance.now(), sendTimer = 0, ledTimer = 0;
+  var lastT = performance.now(), sendTimer = 0, ledTimer = 0, btnTimer = 0, fpsAcc = 0, fpsN = 0, fpsTimer = 0, lastFerryText = '', lastSent = null, camTmp = new THREE.Vector3();
   function clampPos(p) {
     p.x = Math.max(-80, Math.min(80, p.x));
     p.z = Math.max(-48, Math.min(145, p.z));
@@ -1205,7 +1210,7 @@
     // ambient animation: water, LED ticker, ferry bob/wake, cruise, fountain, beacon, wheel
     waterUniforms.uTime.value = t;
     ledTimer += dt;
-    if (ledTimer > 0.09) { ledTimer = 0; ledOffset += 7; drawLED(); }
+    if (ledTimer > 0.15) { ledTimer = 0; ledOffset += 12; drawLED(); }
     cruise.position.y = Math.sin(t * 0.5) * 0.14;
     cruise.rotation.z = Math.sin(t * 0.4) * 0.006;
     if (scene.userData.fountain) {
@@ -1237,9 +1242,10 @@
       ferryWake.position.z = -11;
       ferryWake.scale.y = 1 + Math.sin(t * 3) * 0.08;
     }
-    $('ferryPill').textContent = ferryState.state === 'docked'
+    var ferryText = ferryState.state === 'docked'
       ? '天星小輪：埋岸中（' + (ferryState.timer || 0) + '秒後開出）'
       : '天星小輪：航行中';
+    if (ferryText !== lastFerryText) { lastFerryText = ferryText; $('ferryPill').textContent = ferryText; }
 
     if (me && myAvatar) {
       var p = myAvatar.position;
@@ -1288,15 +1294,22 @@
       var cx = target.x - Math.sin(camYaw) * Math.cos(camPitch) * camDist;
       var cz = target.z - Math.cos(camYaw) * Math.cos(camPitch) * camDist;
       var cy = target.y + Math.sin(camPitch) * camDist + 2;
-      camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 7));
+      camera.position.lerp(camTmp.set(cx, cy, cz), Math.min(1, dt * 7));
       camera.lookAt(target.x, target.y + 2.2, target.z);
 
       sendTimer += dt;
       if (sendTimer > 0.1) {
         sendTimer = 0;
-        socket.emit('move', { x: p.x, z: p.z, ry: myAvatar.rotation.y, mode: mode, carId: myCarId });
+        var sx = Math.round(p.x * 100) / 100, sz = Math.round(p.z * 100) / 100,
+            sry = Math.round(myAvatar.rotation.y * 100) / 100;
+        if (!lastSent || lastSent.x !== sx || lastSent.z !== sz || lastSent.ry !== sry ||
+            lastSent.mode !== mode || lastSent.carId !== myCarId || sendTimer > 1) {
+          lastSent = { x: sx, z: sz, ry: sry, mode: mode, carId: myCarId };
+          socket.emit('move', lastSent);
+        }
       }
-      updateActionBtn();
+      btnTimer += dt;
+      if (btnTimer > 0.15) { btnTimer = 0; updateActionBtn(); }
     } else {
       // menu orbit view — same harbour panorama as the space preset 1
       camera.position.set(Math.sin(t * 0.06) * 58, 27, 34 + Math.cos(t * 0.06) * 24);
@@ -1332,6 +1345,14 @@
       }
     }
 
+    // adaptive resolution: drop pixel ratio on slow devices, restore when fast
+    fpsAcc += dt; fpsN++; fpsTimer += dt;
+    if (fpsTimer > 2 && fpsN > 20) {
+      var avgFps = fpsN / fpsAcc;
+      if (avgFps < 45 && curPR > 1) { curPR = Math.max(1, curPR - 0.25); renderer.setPixelRatio(curPR); }
+      else if (avgFps > 58 && curPR < maxPR) { curPR = Math.min(maxPR, curPR + 0.25); renderer.setPixelRatio(curPR); }
+      fpsAcc = 0; fpsN = 0; fpsTimer = 0;
+    }
     renderer.render(scene, camera);
   }
   setMood('dusk');

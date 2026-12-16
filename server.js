@@ -3,13 +3,31 @@
 const express = require('express');
 const http = require('http');
 const path = require('path');
+const fs = require('fs');
+const zlib = require('zlib');
 const { Server } = require('socket.io');
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
 
-app.use(express.static(path.join(__dirname, 'public')));
+// Pre-gzipped static files + cache headers (no extra deps; Render free friendly)
+const gzCache = new Map();
+function serveGz(file, type) {
+  return (req, res) => {
+    res.set('Content-Type', type);
+    res.set('Cache-Control', 'public, max-age=300');
+    if ((req.headers['accept-encoding'] || '').includes('gzip')) {
+      if (!gzCache.has(file)) gzCache.set(file, zlib.gzipSync(fs.readFileSync(file), { level: 9 }));
+      res.set('Content-Encoding', 'gzip');
+      return res.send(gzCache.get(file));
+    }
+    res.sendFile(file);
+  };
+}
+app.get('/', serveGz(path.join(__dirname, 'public', 'index.html'), 'text/html; charset=utf-8'));
+app.get('/client.js', serveGz(path.join(__dirname, 'public', 'client.js'), 'application/javascript; charset=utf-8'));
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '5m' }));
 app.get('/health', (req, res) => res.json({ ok: true, players: players.size }));
 
 const players = new Map(); // socketId -> {id,name,char,x,z,ry,mode,carId}
@@ -27,8 +45,10 @@ const cars = [
 const ferry = { x: 0, z: 48, dir: 1, state: 'docked', timer: 6 };
 const FERRY_SOUTH = 48, FERRY_NORTH = 100, FERRY_SPEED = 4.5; // units/sec
 
+let ferryTick = 0;
 setInterval(() => {
   const dt = 0.1;
+  ferryTick++;
   if (ferry.state === 'docked') {
     ferry.timer -= dt;
     if (ferry.timer <= 0) ferry.state = 'sailing';
@@ -37,7 +57,10 @@ setInterval(() => {
     if (ferry.dir > 0 && ferry.z >= FERRY_NORTH) { ferry.z = FERRY_NORTH; ferry.dir = -1; ferry.state = 'docked'; ferry.timer = 8; }
     if (ferry.dir < 0 && ferry.z <= FERRY_SOUTH) { ferry.z = FERRY_SOUTH; ferry.dir = 1; ferry.state = 'docked'; ferry.timer = 8; }
   }
-  io.emit('ferry', { z: ferry.z, dir: ferry.dir, state: ferry.state, timer: Math.max(0, Math.ceil(ferry.timer)) });
+  const every = ferry.state === 'sailing' ? 2 : 10; // 5Hz sailing, 1Hz docked
+  if (ferryTick % every === 0) {
+    io.emit('ferry', { z: Math.round(ferry.z * 100) / 100, dir: ferry.dir, state: ferry.state, timer: Math.max(0, Math.ceil(ferry.timer)) });
+  }
 }, 100);
 
 function cleanName(n) {
