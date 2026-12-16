@@ -654,11 +654,12 @@
   // cylindrical drum chamber, stone podium with steps and colonnade.
   var MARCUS = {
     name: '主塔 Main Tower', func: '總指揮中心', leader: 'Marcus',
-    role: 'Tower 2 首席網站開發架構工程師 · 全園總協調員（最高權限）— 長期 debug／升級兩個 Muse space 同多人網站，保持三邊同步；用 Gemini deep research／task 轉譯程式碼，確保網站版同 Muse space 一致',
+    role: 'Tower 2 首席網站開發架構工程師 · 全園總協調員（最高權限）— 批判思維把關：先質疑假設、查證再落手；設計構思源源不絕。長期 debug／升級兩個 Muse space 同多人網站，保持三邊同步；用 Gemini deep research／task 轉譯程式碼，確保網站版同 Muse space 一致',
+    ideas: ['設計構思：維港夜景燈光秀同步五塔幕牆', '設計構思：電車叮叮聲＋站牌即時到站牌', '設計構思：街市／茶餐廳街景還原香港日常', '設計構思：颱風／落雨天氣系統同濕地反光', '設計構思：節慶模式——聖誕燈飾、農曆新年花市', '批判檢查：先驗證假設同數據，先至改版，唔盲目加功能'],
     replies: [
-      '收到，我即刻開 Gemini deep research 查證，再落手改。',
+      '收到。先批判咁諗：問題根源係咩？有冇更簡單解法？我開 Gemini deep research 查證，再落手改。',
       '明白，呢個我親自跟 — 三邊（兩個 space＋網站）一齊同步。',
-      '好，我先 debug 定位問題，再升級，改完實測先匯報。',
+      '好，我先 debug 定位、質疑每個假設，再升級，改完實測先匯報。順手記低幾個新設計構思俾你揀。',
       '收到，總協調員接手，唔使擔心。',
     ],
     results: [
@@ -920,15 +921,677 @@
       hl.position.set(x, 0.72, 2.16); g.add(hl);
       box(0.42, 0.14, 0.06, 0xff3322, x, 0.78, -2.16, g, new THREE.MeshBasicMaterial({ color: 0xff4433 }));
     });
-    if (car.color === 0xe74c3c) { // HK taxi sign
-      box(0.9, 0.3, 0.34, 0xf6f2e4, 0, 1.86, -0.18, g);
+    // Realistic HK detailing: grille, bumpers, mirrors, door seams, plates, exhaust
+    box(1.5, 0.3, 0.08, 0x22262c, 0, 0.62, 2.18, g);                       // grille
+    box(2.06, 0.3, 0.22, 0x2c343c, 0, 0.34, 2.18, g);                      // front bumper
+    box(2.06, 0.3, 0.22, 0x2c343c, 0, 0.34, -2.18, g);                     // rear bumper
+    [-1, 1].forEach(function (s) {
+      box(0.34, 0.2, 0.1, 0x22262c, s * 1.06, 1.28, 0.82, g);              // mirrors
+      box(0.05, 0.62, 0.05, 0x14181e, s * 1.01, 0.78, 0.55, g);            // door seams
+      box(0.05, 0.62, 0.05, 0x14181e, s * 1.01, 0.78, -0.85, g);
+      box(0.04, 0.07, 0.42, 0xd8dee2, s * 1.02, 0.98, 0.28, g);            // door handles
+      box(0.04, 0.07, 0.42, 0xd8dee2, s * 1.02, 0.98, -1.1, g);
+      var archF = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.09, 6, 12, Math.PI), mat(0x22262c));
+      archF.position.set(s * 0.98, 0.42, 1.38); archF.rotation.y = Math.PI / 2; g.add(archF);
+      var archR = archF.clone(); archR.position.z = -1.38; g.add(archR);
+    });
+    var plateNo = ['AB 1234', 'CD 5678', 'EF 9012', 'GH 3456'][car.id % 4];
+    [[2.31, 0], [-2.31, Math.PI]].forEach(function (pl) {                  // HK licence plates (white front / yellow rear)
+      var plate = tcSign(0.92, 0.3, pl[0] > 0 ? '#f6f2e4' : '#f2c618', '#14161a', [plateNo], '#14161a');
+      plate.position.set(0, 0.52, pl[0]); plate.rotation.y = pl[1]; g.add(plate);
+    });
+    var exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 8), mat(0x8a97a4));
+    exhaust.rotation.x = Math.PI / 2; exhaust.position.set(0.68, 0.24, -2.28); g.add(exhaust);
+    if (car.color === 0xe74c3c) { // HK urban red taxi: silver roof, roof sign, door livery
+      box(1.9, 0.14, 2.26, 0xd8dee2, 0, 1.7, -0.18, g);                    // silver roof
+      box(0.95, 0.34, 0.4, 0xf6f2e4, 0, 1.95, -0.18, g,
+        new THREE.MeshLambertMaterial({ color: 0xf6f2e4, emissive: 0xffe9b0, emissiveIntensity: 0.55 }));
       var taxiTag = textSprite('的士 TAXI', 0.42, 'rgba(160,30,30,0.9)');
-      taxiTag.position.set(0, 2.45, -0.18); g.add(taxiTag);
+      taxiTag.position.set(0, 2.55, -0.18); g.add(taxiTag);
+      [-1, 1].forEach(function (s) {
+        var doorSign = tcSign(1.5, 0.62, '#f6f2e4', '#a81e1e', ['的士', 'TAXI · 5座']);
+        doorSign.position.set(s * 1.03, 0.82, -0.15); doorSign.rotation.y = s * Math.PI / 2; g.add(doorSign);
+        box(0.04, 0.2, 4.0, 0xf6f2e4, s * 1.02, 0.42, 0, g);               // white side stripe
+      });
     }
     g.position.set(car.x, 0, car.z); g.rotation.y = car.ry;
     scene.add(g);
     carMeshes[car.id] = { group: g, driver: car.driver || null, tx: car.x, tz: car.z, try_: car.ry };
   }
+
+
+  // ---------- Realism upgrade: Hong Kong streetscape ----------
+  // Marcus design note: style over size — every prop is a recognisable HK cue
+  // (red taxis, green minibuses, tram, tactile paving, TC signage, banyans).
+  var crowdParts = null, crowdWalkers = [], trafficVehicles = [], tramGroup = null,
+      trafficLights = [], birds = [], clouds = [], junkBoat = null, buoys = [];
+
+  function signPlane(w, h, draw) {
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ map: canvasTex(256, Math.round(256 * h / w), draw), side: THREE.DoubleSide }));
+    return m;
+  }
+  function tcSign(w, h, bg, fg, lines, border) {
+    return signPlane(w, h, function (g, W, H) {
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      if (border) { g.strokeStyle = border; g.lineWidth = 8; g.strokeRect(5, 5, W - 10, H - 10); }
+      g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+      var fs = Math.min(H / (lines.length + 0.35), W / Math.max.apply(null, lines.map(function (s) { return s.length; })) * 1.55);
+      g.font = 'bold ' + fs + 'px "PingFang TC","Microsoft JhengHei",sans-serif';
+      lines.forEach(function (s, i) { g.fillText(s, W / 2, H * (i + 0.62) / (lines.length + 0.24), W - 18); });
+    });
+  }
+
+  (function hkStreets() {
+    // Asphalt texture overlay + HK road markings （雙黃線， 慢駛， 巴士站）
+    var asphaltTex = canvasTex(256, 256, function (g) {
+      g.fillStyle = '#363d45'; g.fillRect(0, 0, 256, 256);
+      for (var i = 0; i < 5200; i++) {
+        g.fillStyle = ['#3d454f', '#31383f', '#454f59', '#2c333a'][(rnd() * 4) | 0];
+        g.fillRect(rnd() * 256, rnd() * 256, 2, 2);
+      }
+      g.strokeStyle = 'rgba(20,24,28,.5)'; g.lineWidth = 2;
+      for (var c = 0; c < 7; c++) { g.beginPath(); g.moveTo(rnd() * 256, rnd() * 256); g.lineTo(rnd() * 256, rnd() * 256); g.stroke(); }
+    });
+    asphaltTex.wrapS = asphaltTex.wrapT = THREE.RepeatWrapping; asphaltTex.repeat.set(30, 2);
+    groundPlane(170, 9.4, new THREE.MeshLambertMaterial({ map: asphaltTex }), 0, 0.035, 26);
+    // double yellow lines both kerbs (HK no-waiting)
+    [22.1, 22.55, 29.45, 29.9].forEach(function (z) { box(170, 0.02, 0.18, 0xf2c618, 0, 0.06, z); });
+    // painted road words 慢駛 SLOW + direction arrows (left-hand traffic)
+    [-46, -18, 20, 48].forEach(function (x) {
+      var slow = tcSign(5.4, 2.2, 'rgba(0,0,0,0)', 'rgba(245,242,232,.92)', ['慢駛 SLOW']);
+      slow.material.transparent = true;
+      slow.rotation.x = -Math.PI / 2; slow.rotation.z = Math.PI / 2;
+      slow.position.set(x, 0.07, 23.9); scene.add(slow);
+      var arrow = signPlane(2.2, 3.4, function (g, W, H) {
+        g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(245,242,232,.92)';
+        g.beginPath(); g.moveTo(W/2, 8); g.lineTo(W*0.82, H*0.42); g.lineTo(W*0.62, H*0.42);
+        g.lineTo(W*0.62, H-8); g.lineTo(W*0.38, H-8); g.lineTo(W*0.38, H*0.42); g.lineTo(W*0.18, H*0.42);
+        g.closePath(); g.fill();
+      });
+      arrow.material.transparent = true;
+      arrow.rotation.x = -Math.PI / 2; arrow.rotation.z = Math.PI / 2;
+      arrow.position.set(x + 7, 0.07, 28.1); scene.add(arrow);
+    });
+    // extra zebra crossings + tactile paving （盲人引路徑） yellow studded strips
+    [-34, 34].forEach(function (cx) {
+      for (var zx = -3.6; zx <= 3.6; zx += 1.2) box(0.8, 0.03, 7.6, 0xf5f2e8, cx + zx, 0.055, 26);
+    });
+    var tactileTex = canvasTex(128, 128, function (g) {
+      g.fillStyle = '#e8b81e'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = '#c99a12';
+      for (var y = 10; y < 128; y += 22) for (var x = 10; x < 128; x += 22) {
+        g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill();
+      }
+    });
+    tactileTex.wrapS = tactileTex.wrapT = THREE.RepeatWrapping; tactileTex.repeat.set(40, 1);
+    groundPlane(150, 0.85, new THREE.MeshLambertMaterial({ map: tactileTex }), 0, 0.045, 36.4);
+    groundPlane(150, 0.85, new THREE.MeshLambertMaterial({ map: tactileTex }), 0, 0.045, 18.6);
+    // manhole covers + drainage grates
+    for (var mx = -70; mx <= 70; mx += 17.5) {
+      var mh = new THREE.Mesh(new THREE.CircleGeometry(0.55, 14), mat(0x2c333a));
+      mh.rotation.x = -Math.PI / 2; mh.position.set(mx, 0.06, 25 + (mx % 3)); scene.add(mh);
+      box(1.6, 0.03, 0.5, 0x22282e, mx + 6, 0.06, 21.9);
+    }
+    // Green directional gantry signs (TC + English), HK highway style
+    function gantry(x, lines) {
+      var g = new THREE.Group(); g.position.set(x, 0, 26); scene.add(g);
+      [-6.4, 6.4].forEach(function (px) {
+        var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 7.6, 8), mat(0x8a97a4));
+        pole.position.set(px, 3.8, 0); g.add(pole);
+      });
+      box(14.6, 0.35, 0.35, 0x8a97a4, 0, 7.5, 0, g);
+      var sign = tcSign(10.5, 2.9, '#0a6e46', '#ffffff', lines, '#ffffff');
+      sign.position.set(0, 5.9, 0.25); g.add(sign);
+      var back = tcSign(10.5, 2.9, '#0a6e46', '#ffffff', lines.slice().reverse(), '#ffffff');
+      back.position.set(0, 5.9, -0.25); back.rotation.y = Math.PI; g.add(back);
+    }
+    gantry(-26, ['中環  Central', '干諾道中  Connaught Rd C.']);
+    gantry(27, ['尖沙咀  Tsim Sha Tsui', '紅磡海底隧道  Cross-Harbour Tunnel →']);
+    // Street name plates (HK blue/white) on poles
+    [['干諾道中', 'Connaught Road Central', -12, 20.6], ['民光街', 'Man Kwong Street', 12, 20.6],
+     ['海濱長廊', 'Harbourfront Promenade', -20, 35.2], ['中環碼頭', 'Central Piers', 16, 35.2]].forEach(function (s) {
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.1, 6), mat(0x5a6a76));
+      pole.position.set(s[2], 1.55, s[3]); scene.add(pole);
+      var plate = tcSign(3.6, 1.05, '#14509e', '#ffffff', [s[0], s[1]], '#ffffff');
+      plate.position.set(s[2], 2.9, s[3]); scene.add(plate);
+    });
+    // Traffic lights at main crossing (vehicle + pedestrian 綠公仔/紅公仔 style)
+    [[-6.2, 21.2, 0], [6.2, 30.8, Math.PI], [-40.2, 21.2, 0], [40.2, 30.8, Math.PI]].forEach(function (p) {
+      var g = new THREE.Group(); g.position.set(p[0], 0, p[1]); g.rotation.y = p[2]; scene.add(g);
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.6, 7), mat(0x2c343c));
+      pole.position.y = 2.3; g.add(pole);
+      box(2.6, 0.18, 0.18, 0x2c343c, 1.25, 4.55, 0, g);
+      box(0.52, 1.35, 0.42, 0x16191d, 2.45, 3.85, 0, g);
+      var lamps = {};
+      [['red', 0xff2a1e, 4.28], ['amber', 0xffb400, 3.85], ['green', 0x22dd66, 3.42]].forEach(function (L) {
+        var lamp = new THREE.Mesh(new THREE.CircleGeometry(0.155, 12),
+          new THREE.MeshBasicMaterial({ color: 0x222222 }));
+        lamp.position.set(2.45, L[2], 0.22); g.add(lamp);
+        lamps[L[0]] = { mesh: lamp, on: L[1] };
+      });
+      // pedestrian signal box
+      box(0.55, 0.8, 0.3, 0x16191d, 0, 2.7, 0.3, g);
+      var ped = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.62),
+        new THREE.MeshBasicMaterial({ color: 0xff2a1e }));
+      ped.position.set(0, 2.7, 0.47); g.add(ped);
+      trafficLights.push({ lamps: lamps, ped: ped });
+    });
+    // Bus stop + taxi stand
+    function stopPole(x, z, title, sub, color) {
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.4, 6), mat(0x8a97a4));
+      pole.position.set(x, 1.7, z); scene.add(pole);
+      var sign = tcSign(1.9, 1.5, color, '#ffffff', [title, sub], '#ffffff');
+      sign.position.set(x, 3.15, z); scene.add(sign);
+    }
+    stopPole(-16, 31.6, '巴士站', 'BUS STOP 15 · 25', '#c8102e');
+    stopPole(18, 20.4, '巴士站', 'BUS STOP 4 · 7', '#c8102e');
+    stopPole(-8, 20.4, '的士站', 'TAXI STAND', '#14509e');
+    box(7, 0.04, 2.6, 0xf2c618, -16, 0.05, 29.6); // bus stop cage marking
+    var cage = tcSign(6.4, 1.6, 'rgba(0,0,0,0)', 'rgba(242,198,24,.95)', ['巴士站 BUS STOP']);
+    cage.material.transparent = true; cage.rotation.x = -Math.PI / 2; cage.rotation.z = Math.PI / 2;
+    cage.position.set(-16, 0.08, 29.6); scene.add(cage);
+    // MTR entrance 中環站 with red logo totem
+    (function mtr() {
+      var g = new THREE.Group(); g.position.set(-27, 0, 14); g.rotation.y = 0.35; scene.add(g);
+      box(7.5, 0.4, 4.6, 0x3a4652, 0, 3.1, 0, g);
+      [-3.4, 3.4].forEach(function (x) { box(0.4, 3.1, 0.4, 0x8a97a4, x, 1.55, 1.9, g); });
+      box(7.5, 3, 0.35, 0x222e3a, 0, 1.5, -2.1, g);
+      var sign = tcSign(6.8, 1.25, '#1a1a1a', '#ffffff', ['港鐵  中環站  Central Station'], '#e60012');
+      sign.position.set(0, 3.95, 1.2); g.add(sign);
+      var totem = box(0.9, 4.6, 0.9, 0xe60012, 5.2, 2.3, 1.6, g,
+        new THREE.MeshLambertMaterial({ color: 0xe60012, emissive: 0xe60012, emissiveIntensity: 0.35 }));
+      var mtrTxt = tcSign(0.85, 2.6, '#e60012', '#ffffff', ['港', '鐵']);
+      mtrTxt.position.set(5.2, 2.7, 2.08); g.add(mtrTxt);
+      for (var si = 0; si < 4; si++) box(5.6, 0.22, 0.8, 0x9aa6ae, 0, 0.12 + si * 0.24, 1.6 - si * 0.7, g);
+    })();
+    // Shopfronts with TC neon signs along tower podiums
+    var shops = [['咖啡店', '#7a4a21'], ['便利店', '#0a7a4a'], ['書店', '#274a8f'], ['麵包店', '#c46a1e'],
+                 ['藥房', '#0e7a8a'], ['茶餐廳', '#a81e3c'], ['花店', '#7a2a7a'], ['文具店', '#3c5a2a']];
+    shops.forEach(function (s, i) {
+      var x = -44 + i * 12.5, z = -2.5;
+      if (Math.abs(x) < 17) return; // keep Main Tower frontage clear
+      box(8.5, 3.4, 0.5, 0x2a3644, x, 1.7, z);
+      var win = box(7.6, 2.1, 0.14, 0xffd9a0, x, 1.45, z + 0.3, scene,
+        new THREE.MeshLambertMaterial({ color: 0xffe2ae, emissive: 0xffbe78, emissiveIntensity: 0.75 }));
+      var sign = tcSign(5.6, 1.15, s[1], '#ffffff', [s[0]], '#ffd75e');
+      sign.position.set(x, 3.95, z + 0.35); scene.add(sign);
+      var awn = box(8.2, 0.14, 1.9, 0, x, 2.75, z + 1.1, scene, mat(i % 2 ? 0x1e6e52 : 0xa81e3c));
+      awn.rotation.x = 0.32;
+    });
+    // Vertical neon signs on skyline edges (HK streetscape glow)
+    [['酒店', 0xff4a7a, -58, -46], ['酒樓', 0xffb400, 57, -46], ['金行', 0xffd75e, -64, 118], ['藥房', 0x37e0c8, 62, 118]].forEach(function (s) {
+      var sign = tcSign(2.2, 6.5, '#141a22', '#' + s[1].toString(16).padStart(6, '0'), s[0].split(''), '#ffd75e');
+      sign.position.set(s[2], 13, s[3]); scene.add(sign);
+    });
+    // Street furniture: HK litter bins, recycling bins, bollards, bike rack + bicycles
+    var binSpots = [];
+    for (var bx = -66; bx <= 66; bx += 13.2) { if (Math.abs(bx) > 9) binSpots.push([bx, 37.6]); }
+    var binInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.36, 1.05, 10), mat(0x3f6e4e), binSpots.length);
+    var m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    binSpots.forEach(function (p, i) { m4.compose(new THREE.Vector3(p[0], 0.53, p[1]), q0, one); binInst.setMatrixAt(i, m4); });
+    scene.add(binInst);
+    [[-30, 16.5], [30, 16.5]].forEach(function (p) {
+      [0x2a6ec9, 0xf2c618, 0x8a5a2a].forEach(function (c, i) {
+        box(0.85, 1.1, 0.85, c, p[0] + i * 1.05, 0.55, p[1]);
+      });
+      var rs = tcSign(3.2, 0.8, '#14532e', '#ffffff', ['回收箱 Recycling']);
+      rs.position.set(p[0] + 1.05, 1.65, p[1] + 0.5); scene.add(rs);
+    });
+    var bolSpots = [];
+    for (var ox = -60; ox <= 60; ox += 6) if (Math.abs(ox) > 8) bolSpots.push(ox);
+    var bolInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.16, 0.85, 8), mat(0x33424f), bolSpots.length);
+    bolSpots.forEach(function (x, i) { m4.compose(new THREE.Vector3(x, 0.43, 33.9), q0, one); bolInst.setMatrixAt(i, m4); });
+    scene.add(bolInst);
+    for (var bi = 0; bi < 4; bi++) { // bicycles at rack
+      var bg = new THREE.Group(); bg.position.set(24 + bi * 1.15, 0, 15.5); bg.rotation.y = 0.12 * bi; scene.add(bg);
+      [-0.55, 0.55].forEach(function (wx) {
+        var wheel = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 6, 16), mat(0x22262c));
+        wheel.position.set(wx, 0.42, 0); bg.add(wheel);
+      });
+      var frame = box(1.15, 0.07, 0.07, [0xc0392b, 0x2470b4, 0x27ae60, 0xe67e22][bi], 0, 0.72, 0, bg);
+      frame.rotation.z = 0.1;
+      box(0.07, 0.55, 0.07, 0x8a97a4, 0.55, 0.75, 0, bg);
+      box(0.5, 0.06, 0.06, 0x22262c, 0.55, 1.05, 0, bg);
+      box(0.34, 0.07, 0.24, 0x22262c, -0.42, 0.98, 0, bg);
+    }
+  })();
+
+  // Tramway 電車軌 + double-decker tram (ding ding) along the waterfront
+  (function tramway() {
+    groundPlane(170, 3.4, mat(0x4a5058), 0, 0.04, 33.6);
+    [-0.75, 0.75].forEach(function (dz) { box(170, 0.07, 0.12, 0xc9d2da, 0, 0.09, 33.6 + dz); });
+    for (var sx = -80; sx <= 80; sx += 4) box(0.5, 0.04, 2.2, 0x5d4a33, sx, 0.06, 33.6);
+    for (var px = -72; px <= 72; px += 18) { // overhead wire poles + wires
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 6.4, 7), mat(0x2e6e4e));
+      pole.position.set(px, 3.2, 31.6); scene.add(pole);
+      box(0.14, 0.14, 2.6, 0x2e6e4e, px, 6.25, 32.8);
+    }
+    box(170, 0.035, 0.035, 0x22262c, 0, 6.18, 33.6);
+    var tram = new THREE.Group(); scene.add(tram); tramGroup = tram;
+    var tramGreen = mat(0x1e7a4a), creamM = mat(0xf2ead6);
+    box(9.5, 1.5, 2.3, 0, 0, 1.25, 0, tram, tramGreen);
+    var tramWin = glassMaterial(facadeTexture('#f6efdc', '#e4d9bc', 0.8, 10, 2, 'rgba(20,90,60,.85)'));
+    var lower = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.45, 2.3), tramWin);
+    lower.position.y = 2.7; tram.add(lower);
+    var upper = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.4, 2.3), tramWin);
+    upper.position.y = 4.15; tram.add(upper);
+    box(9.9, 0.35, 2.6, 0, 0, 5.0, 0, tram, creamM);
+    box(9.9, 0.5, 2.5, 0, 0, 0.42, 0, tram, mat(0x243028));
+    var dest = tcSign(3.4, 0.85, '#10161e', '#ffd75e', ['跑馬地 Happy Valley']);
+    dest.position.set(4.82, 3.45, 0); dest.rotation.y = Math.PI / 2; tram.add(dest);
+    var dest2 = dest.clone(); dest2.position.x = -4.82; dest2.rotation.y = -Math.PI / 2; tram.add(dest2);
+    var ad = tcSign(6.4, 1.15, '#a81e3c', '#ffffff', ['Sealc Park · 維港海濱']);
+    ad.position.set(0, 1.3, 1.18); tram.add(ad);
+    var ad2 = ad.clone(); ad2.position.z = -1.18; ad2.rotation.y = Math.PI; tram.add(ad2);
+    [-3.2, 3.2].forEach(function (wx) {
+      [-0.75, 0.75].forEach(function (wz) {
+        var wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.16, 12), mat(0x14161a));
+        wheel.rotation.x = Math.PI / 2; wheel.position.set(wx, 0.42, wz); tram.add(wheel);
+      });
+    });
+    var pant = box(0.1, 1.5, 0.1, 0x22262c, -1.5, 5.85, 0, tram); pant.rotation.z = 0.5;
+    tram.position.set(-40, 0, 33.6);
+    tram.userData = { x: -40, dir: 1, speed: 6.5 };
+  })();
+
+  // Moving HK traffic: red taxis, green minibus, double-decker bus (left-hand traffic)
+  function trafficVehicle(kind, color, laneZ, dir, x0, speed) {
+    var g = new THREE.Group(); scene.add(g);
+    var paint = new THREE.MeshLambertMaterial({ color: color, emissive: color, emissiveIntensity: 0.16 });
+    var L = kind === 'bus' ? 10.5 : kind === 'minibus' ? 6.4 : 4.4;
+    var H = kind === 'bus' ? 4.3 : kind === 'minibus' ? 2.7 : 1.55;
+    box(L, H * 0.62, 2.25, 0, 0, 0.55 + H * 0.31, 0, g, paint);
+    var winMat = new THREE.MeshLambertMaterial({ color: 0x1a2c42, emissive: 0x9fd0f2, emissiveIntensity: 0.4 });
+    if (kind === 'taxi') {
+      box(2.3, 0.68, 2.05, 0, -0.15, 1.62, 0, g, winMat);
+      box(2.4, 0.13, 2.1, 0, -0.15, 2.02, 0, g, paint);
+      box(0.95, 0.32, 0.4, 0xf6f2e4, -0.15, 2.26, 0, g);
+      var tsign = tcSign(1.5, 0.55, '#a81e1e', '#ffffff', ['的士 TAXI']);
+      tsign.position.set(-0.15, 2.72, 0); g.add(tsign);
+      [-1.14, 1.14].forEach(function (z) { box(L * 0.92, 0.34, 0.04, 0xf6f2e4, 0, 0.95, z, g); });
+    } else {
+      var decks = kind === 'bus' ? 2 : 1;
+      for (var d = 0; d < decks; d++) {
+        box(L * 0.94, H * 0.26, 2.3, 0, 0, 1.35 + d * (H * 0.42), 0, g, winMat);
+      }
+      box(L * 0.98, 0.22, 2.35, 0, 0, 0.55 + H * 0.93, 0, g, mat(0xf2f4f6));
+      var route = tcSign(2.6, 0.8, '#10161e', '#ffb400',
+        [kind === 'bus' ? '15 中環' : '綠色小巴 專線']);
+      route.position.set(L / 2 + 0.06, 1.9, 0); route.rotation.y = Math.PI / 2; g.add(route);
+      var sideAd = tcSign(L * 0.62, 0.95, kind === 'bus' ? '#14509e' : '#0a7a4a', '#ffffff',
+        [kind === 'bus' ? 'Sealc Park 維港專線' : '專線小巴 · 有落唔該']);
+      sideAd.position.set(0, 1.05, 1.16); g.add(sideAd);
+    }
+    var wheels = [];
+    [-L / 2 + 1, L / 2 - 1].forEach(function (wx) {
+      [-1.02, 1.02].forEach(function (wz) {
+        var wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.28, 12), mat(0x14161a));
+        wheel.rotation.x = Math.PI / 2; wheel.position.set(wx, 0.46, wz); g.add(wheel);
+        wheels.push(wheel);
+      });
+    });
+    [-0.72, 0.72].forEach(function (z) {
+      var hl = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+      hl.position.set(L / 2 + 0.05, 0.95, z); g.add(hl);
+      box(0.06, 0.2, 0.5, 0xff3322, -L / 2 - 0.03, 1.0, z, g, new THREE.MeshBasicMaterial({ color: 0xff4433 }));
+    });
+    // HK livery + realism details
+    var plateTxt = kind === 'bus' ? 'NW 8888' : kind === 'minibus' ? 'MB 2026' : 'TX 1688';
+    [[L / 2 + 0.08, Math.PI / 2, '#f6f2e4'], [-L / 2 - 0.08, -Math.PI / 2, '#f2c618']].forEach(function (pl) {
+      var plate = tcSign(1.05, 0.34, pl[2], '#14161a', [plateTxt], '#14161a');
+      plate.position.set(pl[0], 0.62, 0); plate.rotation.y = pl[1]; g.add(plate);
+    });
+    [-1, 1].forEach(function (s) {
+      box(0.12, 0.5, 0.3, 0x22262c, L / 2 - 0.25, 2.15, s * 1.32, g);      // mirrors on arms
+      box(0.5, 0.08, 0.08, 0x22262c, L / 2 - 0.45, 2.38, s * 1.18, g);
+    });
+    if (kind === 'minibus') { // HK green minibus: cream body, green roof + skirt, red stripe
+      box(L * 0.99, 0.34, 2.32, 0x0a7a4a, 0, 2.62, 0, g);
+      box(L * 0.99, 0.5, 2.32, 0x0a7a4a, 0, 0.72, 0, g);
+      [-1.17, 1.17].forEach(function (z) { box(L * 0.96, 0.16, 0.04, 0xc8102e, 0, 1.28, z, g); });
+      var mbSign = tcSign(2.2, 0.7, '#0a7a4a', '#ffffff', ['專線小巴', 'PUBLIC LIGHT BUS']);
+      mbSign.position.set(0, 2.05, 1.18); g.add(mbSign);
+    }
+    if (kind === 'bus') { // double-decker: staircase window, fleet stripe, upper-deck front window
+      box(1.5, 2.9, 0.06, 0x1a2c42, L / 2 - 1.15, 2.35, 1.16, g,
+        new THREE.MeshLambertMaterial({ color: 0x1a2c42, emissive: 0x9fd0f2, emissiveIntensity: 0.35 }));
+      [-1.17, 1.17].forEach(function (z) { box(L * 0.97, 0.3, 0.04, 0x14509e, 0, 0.78, z, g); });
+      var fleet = tcSign(3.4, 0.8, '#10161e', '#ffffff', ['城巴 Citybus · 15']);
+      fleet.position.set(-L / 2 + 2.2, 3.35, 1.18); g.add(fleet);
+    }
+    if (kind === 'taxi') {
+      box(2.3, 0.14, 2.12, 0xd8dee2, -0.15, 2.14, 0, g);
+      [-1.16, 1.16].forEach(function (z) {
+        var doorSign = tcSign(1.6, 0.66, '#f6f2e4', '#a81e1e', ['的士 TAXI', '5座']);
+        doorSign.position.set(-0.15, 0.95, z); doorSign.rotation.y = z > 0 ? 0 : Math.PI; g.add(doorSign);
+      });
+    }
+    g.position.set(x0, 0, laneZ);
+    g.rotation.y = dir > 0 ? 0 : Math.PI;
+    trafficVehicles.push({ group: g, dir: dir, speed: speed, wheels: wheels, x: x0 });
+  }
+  trafficVehicle('taxi', 0xd8261c, 28.2, 1, -60, 11);
+  trafficVehicle('taxi', 0xd8261c, 23.8, -1, 30, 10);
+  trafficVehicle('taxi', 0xd8261c, 28.2, 1, 55, 12.5);
+  trafficVehicle('minibus', 0xf2f4f6, 23.8, -1, -25, 13);
+  trafficVehicle('bus', 0xf2b705, 28.2, 1, -5, 8.5);
+  trafficVehicle('bus', 0xd8261c, 23.8, -1, 68, 8);
+
+  // Realistic trees: banyans with aerial roots, palms, planters, hedges, flower beds
+  (function hkGreenery() {
+    var trunkMat = mat(0x5d4a38), leafMats = [mat(0x2e6e3e), mat(0x38804a), mat(0x27603a)];
+    function banyan(x, z, s) {
+      var g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+      var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * s, 0.68 * s, 3.4 * s, 8), trunkMat);
+      trunk.position.y = 1.7 * s; g.add(trunk);
+      for (var r = 0; r < 7; r++) { // aerial roots
+        var a = r / 7 * Math.PI * 2;
+        var root = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * s, 0.08 * s, 3.1 * s, 5), mat(0x6e5a44));
+        root.position.set(Math.cos(a) * 1.5 * s, 1.55 * s, Math.sin(a) * 1.5 * s);
+        root.rotation.z = Math.cos(a) * 0.16; root.rotation.x = -Math.sin(a) * 0.16;
+        g.add(root);
+      }
+      for (var c = 0; c < 6; c++) {
+        var blob = new THREE.Mesh(new THREE.SphereGeometry((1.7 + rnd() * 0.9) * s, 9, 7), leafMats[c % 3]);
+        var ca = c / 6 * Math.PI * 2;
+        blob.position.set(Math.cos(ca) * 1.7 * s, (4.1 + rnd() * 0.9) * s, Math.sin(ca) * 1.7 * s);
+        blob.scale.y = 0.72; g.add(blob);
+      }
+      var top = new THREE.Mesh(new THREE.SphereGeometry(2.3 * s, 10, 8), leafMats[1]);
+      top.position.y = 5.1 * s; top.scale.y = 0.68; g.add(top);
+      blobShadow(g, 3.4 * s);
+    }
+    banyan(-52, 12, 1.15); banyan(52, 12, 1.05); banyan(-58, -12, 1.25); banyan(58, -12, 1.2);
+    banyan(-24, 40.5, 0.9); banyan(24, 40.5, 0.95);
+    function palm(x, z, lean) {
+      var g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+      var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.26, 5.6, 7), mat(0x8a7a5e));
+      trunk.position.y = 2.8; trunk.rotation.z = lean; g.add(trunk);
+      var topX = -Math.sin(lean) * 5.6;
+      for (var f = 0; f < 9; f++) {
+        var a = f / 9 * Math.PI * 2;
+        var frond = box(3.1, 0.07, 0.55, 0, topX + Math.cos(a) * 1.45, 5.75, Math.sin(a) * 1.45, g, leafMats[f % 3]);
+        frond.rotation.y = -a; frond.rotation.z = Math.cos(a) * -0.42; frond.rotation.x = Math.sin(a) * 0.42;
+      }
+      for (var cn = 0; cn < 4; cn++) {
+        var nut = new THREE.Mesh(new THREE.SphereGeometry(0.17, 7, 6), mat(0x6e5a2e));
+        nut.position.set(topX + (rnd() - 0.5) * 0.6, 5.45, (rnd() - 0.5) * 0.6); g.add(nut);
+      }
+    }
+    for (var px2 = -66; px2 <= 66; px2 += 16.5) if (Math.abs(px2) > 11) palm(px2, 41.8, (rnd() - 0.5) * 0.14);
+    // planters with shrubs + flower beds (instanced)
+    var planterSpots = [];
+    for (var qx = -60; qx <= 60; qx += 15) if (Math.abs(qx) > 13) planterSpots.push([qx, 16.8]);
+    var planterInst = new THREE.InstancedMesh(new THREE.BoxGeometry(4.6, 0.85, 1.5), mat(0x9a8d78), planterSpots.length);
+    var shrubInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.72, 8, 6), mat(0xffffff), planterSpots.length * 4);
+    var flowerInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 6, 5), mat(0xffffff), planterSpots.length * 14);
+    var m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), col = new THREE.Color();
+    planterSpots.forEach(function (p, i) {
+      m4.compose(new THREE.Vector3(p[0], 0.43, p[1]), q0, new THREE.Vector3(1, 1, 1));
+      planterInst.setMatrixAt(i, m4);
+      for (var s2 = 0; s2 < 4; s2++) {
+        m4.compose(new THREE.Vector3(p[0] - 1.65 + s2 * 1.1, 1.12, p[1] + (rnd() - 0.5) * 0.4), q0,
+          new THREE.Vector3(1, 0.78, 1));
+        shrubInst.setMatrixAt(i * 4 + s2, m4);
+        col.setHSL(0.34, 0.5, 0.24 + rnd() * 0.14); shrubInst.setColorAt(i * 4 + s2, col);
+      }
+      for (var f2 = 0; f2 < 14; f2++) {
+        m4.compose(new THREE.Vector3(p[0] - 2 + rnd() * 4, 1.35 + rnd() * 0.3, p[1] + (rnd() - 0.5) * 0.9), q0,
+          new THREE.Vector3(1, 1, 1));
+        flowerInst.setMatrixAt(i * 14 + f2, m4);
+        col.setHSL([0.96, 0.13, 0.78, 0.0][f2 % 4], 0.85, 0.62); flowerInst.setColorAt(i * 14 + f2, col);
+      }
+    });
+    scene.add(planterInst); scene.add(shrubInst); scene.add(flowerInst);
+    // trimmed hedges flanking plaza paths
+    [-9.5, 9.5].forEach(function (x) {
+      for (var hz = -2; hz <= 18; hz += 5.2) {
+        var hedge = box(1.5, 1.05, 4.6, 0, x, 0.53, hz, scene, leafMats[0]);
+        var htop = box(1.62, 0.3, 4.7, 0, x, 1.12, hz, scene, leafMats[1]);
+      }
+    });
+  })();
+
+  // Crowd: instanced HK pedestrians strolling promenade/plaza (varied clothes, bobbing)
+  (function crowd() {
+    var N = 40;
+    var partDefs = [
+      { geo: new THREE.BoxGeometry(0.78, 1.0, 0.44), y: 1.32 },        // torso
+      { geo: new THREE.SphereGeometry(0.37, 10, 8), y: 2.18 },          // head
+      { geo: new THREE.SphereGeometry(0.39, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), y: 2.26 }, // hair
+      { geo: new THREE.BoxGeometry(0.62, 0.85, 0.4), y: 0.44 },         // legs
+      { geo: new THREE.BoxGeometry(1.18, 0.72, 0.24), y: 1.34 },        // arms bar
+    ];
+    crowdParts = partDefs.map(function (d) {
+      var inst = new THREE.InstancedMesh(d.geo, mat(0xffffff), N);
+      inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      scene.add(inst);
+      return { inst: inst, y: d.y };
+    });
+    var tops = [0x2f6fb4, 0xe74c3c, 0x27ae60, 0xf2f4f6, 0x2d3436, 0xe67e22, 0x9b59b6, 0x1abc9c, 0xf1c40f, 0xfd79a8];
+    var skins = [0xf2c79b, 0xf7d3ae, 0xe8b088, 0xc68642, 0xffe0bd];
+    var hairs = [0x1a1a1a, 0x2c1c10, 0x4a2c14, 0x111111, 0x6e5a44];
+    var col = new THREE.Color();
+    for (var i = 0; i < N; i++) {
+      var lane = i % 3;
+      var w = {
+        x: -72 + rnd() * 144,
+        z: lane === 0 ? 39.6 + rnd() * 2.4 : lane === 1 ? 13 + rnd() * 4 : -3 + rnd() * 6,
+        dir: rnd() > 0.5 ? 1 : -1,
+        speed: 1.1 + rnd() * 1.3,
+        phase: rnd() * 6.28,
+        scale: 0.92 + rnd() * 0.16,
+        still: i % 9 === 0, // some stand admiring harbour / taking photos
+      };
+      if (w.still) { w.z = 42.6; w.dir = 0; }
+      crowdWalkers.push(w);
+      col.setHex(tops[i % tops.length]); crowdParts[0].inst.setColorAt(i, col);
+      col.setHex(skins[i % skins.length]); crowdParts[1].inst.setColorAt(i, col);
+      col.setHex(hairs[i % hairs.length]); crowdParts[2].inst.setColorAt(i, col);
+      col.setHSL(0.6, 0.25, 0.14 + rnd() * 0.3); crowdParts[3].inst.setColorAt(i, col);
+      col.setHex(tops[i % tops.length]); crowdParts[4].inst.setColorAt(i, col);
+    }
+    crowdParts.forEach(function (p) { if (p.inst.instanceColor) p.inst.instanceColor.needsUpdate = true; });
+  })();
+
+  // Harbour life: junk boat 紅帆船， buoys, reflection streaks under towers
+  (function harbourLife() {
+    var junk = new THREE.Group(); junk.position.set(-34, 0, 88); junk.rotation.y = 0.7;
+    scene.add(junk); junkBoat = junk;
+    box(3.6, 1.1, 11, 0x5d3a22, 0, 0.55, 0, junk);
+    box(3.0, 1.1, 4.2, 0x7a4a2a, 0, 1.55, -2.6, junk);
+    [-1.6, 2.2].forEach(function (mz, mi) {
+      var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 8.5, 6), mat(0x4a3421));
+      mast.position.set(0, 5.2, mz); junk.add(mast);
+      var sail = new THREE.Mesh(new THREE.CircleGeometry(3.1, 3),
+        new THREE.MeshLambertMaterial({ color: 0xb81e2e, side: THREE.DoubleSide, emissive: 0x5e0f18, emissiveIntensity: 0.4 }));
+      sail.position.set(0.15, 5.6, mz + 1.15); sail.rotation.y = Math.PI / 2; sail.rotation.z = 0.5;
+      sail.scale.set(1, 1.25, 1); junk.add(sail);
+      for (var bat = 0; bat < 4; bat++) {
+        var batten = box(0.05, 0.07, 4.4 - bat * 0.8, 0x3a2818, 0.18, 3.6 + bat * 1.35, mz + 1.15, junk);
+      }
+    });
+    var junkTag = textSprite('紅帆船', 0.8, 'rgba(120,20,30,0.88)');
+    junkTag.position.set(0, 10.6, 0); junk.add(junkTag);
+    for (var bi = 0; bi < 6; bi++) {
+      var buoy = new THREE.Group();
+      buoy.position.set(-62 + bi * 24, 0, 58 + (bi % 2) * 34);
+      var bb = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 0.9, 9), mat(bi % 2 ? 0xe8641e : 0x1e9e52));
+      bb.position.y = 0.25; buoy.add(bb);
+      var bl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe2ae }));
+      bl.position.y = 0.95; buoy.add(bl);
+      scene.add(buoy); buoys.push(buoy);
+    }
+    // shimmering reflection streaks (additive) under towers + Main Tower
+    var reflTex = canvasTex(64, 256, function (g) {
+      var gr = g.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0, 'rgba(255,210,150,.85)'); gr.addColorStop(1, 'rgba(255,210,150,0)');
+      g.fillStyle = gr;
+      for (var i = 0; i < 130; i++) g.fillRect(6 + rnd() * 52, rnd() * 256, 2 + rnd() * 9, 3);
+    });
+    [-38, -19, 0, 19, 38].forEach(function (x) {
+      var refl = new THREE.Mesh(new THREE.PlaneGeometry(7, 34),
+        new THREE.MeshBasicMaterial({ map: reflTex, transparent: true, opacity: 0.34,
+          blending: THREE.AdditiveBlending, depthWrite: false }));
+      refl.rotation.x = -Math.PI / 2; refl.position.set(x, -0.16, 62); scene.add(refl);
+    });
+  })();
+
+  // Atmosphere: drifting clouds, birds, soft shadows
+  (function atmosphere() {
+    var cloudTex = canvasTex(256, 128, function (g) {
+      for (var i = 0; i < 26; i++) {
+        var x = 40 + rnd() * 176, y = 44 + rnd() * 42, r = 16 + rnd() * 30;
+        var gr = g.createRadialGradient(x, y, 1, x, y, r);
+        gr.addColorStop(0, 'rgba(255,240,230,.55)'); gr.addColorStop(1, 'rgba(255,240,230,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      }
+    });
+    for (var ci = 0; ci < 9; ci++) {
+      var cloud = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.75, depthWrite: false, fog: false }));
+      cloud.scale.set(90 + rnd() * 90, 26 + rnd() * 20, 1);
+      cloud.position.set(-260 + rnd() * 520, 95 + rnd() * 55, -190 + rnd() * 300);
+      scene.add(cloud); clouds.push(cloud);
+    }
+    for (var bi = 0; bi < 11; bi++) {
+      var bird = new THREE.Group();
+      [-1, 1].forEach(function (s) {
+        var wing = box(0.85, 0.05, 0.3, 0x222e3a, s * 0.42, 0, 0, bird);
+        wing.rotation.z = s * 0.45; wing.name = 'wing' + s;
+      });
+      bird.position.set(-90 + rnd() * 180, 34 + rnd() * 22, 40 + rnd() * 70);
+      bird.userData = { speed: 3.5 + rnd() * 3, phase: rnd() * 6.28, baseY: bird.position.y };
+      scene.add(bird); birds.push(bird);
+    }
+    // real soft shadows from the sun (adaptive resolution still guards FPS)
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.left = -85; sun.shadow.camera.right = 85;
+    sun.shadow.camera.top = 85; sun.shadow.camera.bottom = -85;
+    sun.shadow.camera.far = 320;
+    sun.shadow.bias = -0.0006;
+    scene.traverse(function (o) {
+      if (o.isMesh && o.material && !o.material.transparent && o !== sky && o !== water) {
+        o.castShadow = true; o.receiveShadow = true;
+      }
+    });
+  })();
+
+  function updateRealism(dt, t) {
+    // traffic flow (wrap around), wheels spin
+    trafficVehicles.forEach(function (v) {
+      v.x += v.dir * v.speed * dt;
+      if (v.x > 92) v.x = -92;
+      if (v.x < -92) v.x = 92;
+      v.group.position.x = v.x;
+      v.wheels.forEach(function (w) { w.rotation.y += v.dir * v.speed * dt / 0.46; });
+    });
+    // tram shuttles end to end, pauses at termini
+    if (tramGroup) {
+      var tu = tramGroup.userData;
+      tu.x += tu.dir * tu.speed * dt;
+      if (tu.x > 78) { tu.x = 78; tu.dir = -1; }
+      if (tu.x < -78) { tu.x = -78; tu.dir = 1; }
+      tramGroup.position.x = tu.x;
+      tramGroup.rotation.y = tu.dir > 0 ? 0 : Math.PI;
+    }
+    // traffic light cycle: green 9s, amber 1.6s, red 9s
+    var cyc = t % 19.6;
+    var phase = cyc < 9 ? 'green' : cyc < 10.6 ? 'amber' : 'red';
+    trafficLights.forEach(function (tl) {
+      ['red', 'amber', 'green'].forEach(function (k) {
+        tl.lamps[k].mesh.material.color.setHex(k === phase ? tl.lamps[k].on : 0x222222);
+      });
+      tl.ped.material.color.setHex(phase === 'red' ? 0x22dd66 : 0xff2a1e);
+    });
+    // crowd stroll + bob (instanced matrices)
+    if (crowdParts) {
+      var m4 = updateRealism._m4 || (updateRealism._m4 = new THREE.Matrix4());
+      var q = updateRealism._q || (updateRealism._q = new THREE.Quaternion());
+      var e = updateRealism._e || (updateRealism._e = new THREE.Euler());
+      var v3 = updateRealism._v || (updateRealism._v = new THREE.Vector3());
+      var s3 = updateRealism._s || (updateRealism._s = new THREE.Vector3());
+      crowdWalkers.forEach(function (w, i) {
+        if (!w.still) {
+          w.x += w.dir * w.speed * dt;
+          if (w.x > 76) w.dir = -1;
+          if (w.x < -76) w.dir = 1;
+          w.phase += dt * (4.5 + w.speed * 2.2);
+        }
+        var bob = w.still ? Math.sin(t * 1.4 + w.phase) * 0.02 : Math.abs(Math.sin(w.phase)) * 0.09;
+        var sway = w.still ? 0 : Math.sin(w.phase) * 0.16;
+        var yaw = w.still ? 0 : (w.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+        e.set(sway * 0.35, yaw, sway * 0.4); q.setFromEuler(e);
+        s3.set(w.scale, w.scale, w.scale);
+        crowdParts.forEach(function (p) {
+          v3.set(w.x, p.y * w.scale + bob, w.z);
+          m4.compose(v3, q, s3);
+          p.inst.setMatrixAt(i, m4);
+        });
+      });
+      crowdParts.forEach(function (p) { p.inst.instanceMatrix.needsUpdate = true; });
+    }
+    // harbour + sky life
+    if (junkBoat) {
+      junkBoat.position.x += Math.sin(t * 0.05) * dt * 1.6;
+      junkBoat.position.y = Math.sin(t * 0.8) * 0.12;
+      junkBoat.rotation.z = Math.sin(t * 0.6) * 0.02;
+    }
+    buoys.forEach(function (b, i) {
+      b.position.y = Math.sin(t * 1.3 + i * 1.7) * 0.14;
+      b.rotation.x = Math.sin(t + i) * 0.08;
+    });
+    clouds.forEach(function (c) {
+      c.position.x += dt * 1.1;
+      if (c.position.x > 300) c.position.x = -300;
+    });
+    birds.forEach(function (b) {
+      b.position.x += b.userData.speed * dt;
+      if (b.position.x > 130) b.position.x = -130;
+      b.position.y = b.userData.baseY + Math.sin(t * 1.8 + b.userData.phase) * 1.6;
+      var flap = Math.sin(t * 9 + b.userData.phase) * 0.55;
+      b.children.forEach(function (wing, wi) { wing.rotation.z = (wi === 0 ? -1 : 1) * (0.15 + flap); });
+    });
+  }
+
+
+  // Named streets: HK-style street name plates at every junction
+  (function namedStreets() {
+    var streets = [
+      ['干諾道中', 'Connaught Road Central', -58, 20.6, 0],
+      ['干諾道中', 'Connaught Road Central', 58, 31.4, Math.PI],
+      ['民光街', 'Man Kwong Street', -38, 20.6, 0],
+      ['民耀街', 'Man Yiu Street', 38, 20.6, 0],
+      ['龍和道', 'Lung Wo Road', -58, 31.4, Math.PI],
+      ['龍和道', 'Lung Wo Road', 58, 20.6, 0],
+      ['愛丁堡廣場', 'Edinburgh Place', -14, 16.2, 0],
+      ['大會堂前', 'City Hall Precinct', 14, 16.2, 0],
+      ['中環海濱長廊', 'Central Harbourfront Promenade', -44, 35.2, 0],
+      ['添馬公園徑', 'Tamar Park Walk', 44, 35.2, 0],
+      ['主塔廣場', 'Main Tower Plaza', -13, 3.5, 0.5],
+      ['主塔廣場', 'Main Tower Plaza', 13, 3.5, -0.5],
+      ['摩天輪徑', 'Observation Wheel Path', -70, 35.2, 0],
+      ['尖沙咀海濱長廊', 'TST Promenade', -30, 104.5, Math.PI],
+      ['星光大道', 'Avenue of Stars', 30, 104.5, Math.PI],
+      ['梳士巴利道', 'Salisbury Road', 0, 114.5, Math.PI],
+    ];
+    streets.forEach(function (s) {
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.2, 6), mat(0x5a6a76));
+      pole.position.set(s[2], 1.6, s[3]); scene.add(pole);
+      var plate = tcSign(4.1, 1.15, '#14509e', '#ffffff', [s[0], s[1]], '#ffffff');
+      plate.position.set(s[2], 3.0, s[3]); plate.rotation.y = s[4] || 0; scene.add(plate);
+      var back = tcSign(4.1, 1.15, '#14509e', '#ffffff', [s[0], s[1]], '#ffffff');
+      back.position.set(s[2], 3.0, s[3]); back.rotation.y = (s[4] || 0) + Math.PI; scene.add(back);
+    });
+    // Cross-street asphalt strips so named streets read as real junctions
+    [-38, 38].forEach(function (x) {
+      groundPlane(7, 34, mat(0x3a424b), x, 0.028, 12);
+      for (var dz = -2; dz <= 24; dz += 5) box(0.3, 0.02, 2.6, 0xf5f2e8, x, 0.05, dz);
+    });
+  })();
 
   // ---------- Lighting moods: 藍調黃昏 / 晴朗日間 / 璀璨夜景 ----------
   var MOODS = {
@@ -1057,7 +1720,8 @@
     currentMember = t;
     $('memberName').textContent = t.leader;
     $('memberRole').textContent = t.name + ' ' + t.func + ' · ' + t.role + '（模擬模式，指令唔會儲存）';
-    $('memberLog').innerHTML = '<div class="sys">已連接 ' + t.leader + '（模擬）。打指令俾佢試吓。</div>';
+    $('memberLog').innerHTML = '<div class="sys">已連接 ' + t.leader + '（模擬）。打指令俾佢試吓。</div>' +
+      (t.ideas ? t.ideas.map(function (s) { return '<div class="sys">💡 ' + s + '</div>'; }).join('') : '');
     $('memberPanel').style.display = 'block';
   }
   $('memberClose').onclick = function () { $('memberPanel').style.display = 'none'; };
@@ -1226,6 +1890,7 @@
     if (TOWERS[3].group && TOWERS[3].group.userData.beacon) {
       TOWERS[3].group.userData.beacon.material.color.setHex(Math.sin(t * 2.4) > 0 ? 0xff5544 : 0x771f16);
     }
+    updateRealism(dt, t);
     memberMeshes.forEach(function (npc, i) {
       npc.position.y = (npc.userData.baseY || 0) + Math.sin(t * 1.6 + i * 1.3) * 0.045; // idle breathing
       if (npc.userData.wheel) npc.userData.wheel.rotation.z = t * 0.7;
