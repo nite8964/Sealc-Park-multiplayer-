@@ -1032,6 +1032,69 @@
     t3.position.set(13, 8.6, -1); g.add(t3);
   })();
 
+
+  // ---------- 竹棚 Bamboo scaffolding renovation tower (17 Dec 02:27 round) ----------
+  // Marcus addition: static/showcase bamboo scaffolding ported to website
+  // (Cheng: best parts move across versions) — HK signature green netting,
+  // bamboo pole cage, diagonal braces, hoarding, renovation sign.
+  // GG OASA optimization (Gemini gg-oasa-round-2026-12-17-0227): all poles/
+  // braces/hoarding merged vertex-colour = 1 draw; netting = 1 alphaTest
+  // textured box (no depth-sort glitches); building = 1 draw; total 3 draws
+  // + 1 decluttered label; whole group culled beyond 320 units.
+  var scaffoldGroup = null;
+  (function buildBambooScaffold() {
+    var g = new THREE.Group(); g.position.set(60, 0, -24); scene.add(g);
+    scaffoldGroup = g;
+    var core = new THREE.Mesh(new THREE.BoxGeometry(13, 30, 11),
+      glassMaterial(facadeTexture('#9db4c4', '#33506e', 0.45, 7, 16, 'rgba(230,242,252,.6)')));
+    core.position.y = 15; core.matrixAutoUpdate = false; g.add(core);
+    var netTex = canvasTex(128, 128, function (c) {
+      c.clearRect(0, 0, 128, 128);
+      c.strokeStyle = 'rgba(28,110,62,0.95)'; c.lineWidth = 3;
+      for (var i = 0; i <= 128; i += 16) {
+        c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 128); c.stroke();
+        c.beginPath(); c.moveTo(0, i); c.lineTo(128, i); c.stroke();
+      }
+      c.fillStyle = 'rgba(34,130,74,0.28)'; c.fillRect(0, 0, 128, 128);
+    });
+    netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping; netTex.repeat.set(10, 18);
+    var net = new THREE.Mesh(new THREE.BoxGeometry(15.4, 31.5, 13.4),
+      new THREE.MeshBasicMaterial({ map: netTex, transparent: true, alphaTest: 0.18,
+        side: THREE.DoubleSide, depthWrite: false }));
+    net.position.y = 15.75; net.matrixAutoUpdate = false; g.add(net);
+    var P = [];
+    function B(w,h,d,c,x,y,z,rx,ry,rz){ P.push([w,h,d,c,x,y,z,rx||0,ry||0,rz||0]); }
+    var bamboo = [0xc9a86a, 0xbfa05e, 0xd4b878, 0xa8905a];
+    // vertical poles around cage perimeter
+    for (var x = -7.7; x <= 7.71; x += 2.2) {
+      B(0.22, 32, 0.22, bamboo[Math.abs(Math.round(x*10)) % 4], x, 16, 6.7);
+      B(0.22, 32, 0.22, bamboo[Math.abs(Math.round(x*10)+1) % 4], x, 16, -6.7);
+    }
+    for (var z = -4.5; z <= 4.51; z += 2.25) {
+      B(0.22, 32, 0.22, 0xc9a86a, 7.7, 16, z);
+      B(0.22, 32, 0.22, 0xbfa05e, -7.7, 16, z);
+    }
+    // horizontal ledgers every 3.2 + diagonal braces front/back/sides
+    for (var y = 1.6; y <= 32; y += 3.2) {
+      B(15.6, 0.2, 0.2, 0xbfa05e, 0, y, 6.7); B(15.6, 0.2, 0.2, 0xc9a86a, 0, y, -6.7);
+      B(0.2, 0.2, 13.6, 0xd4b878, 7.7, y, 0); B(0.2, 0.2, 13.6, 0xa8905a, -7.7, y, 0);
+    }
+    for (var bx = -6.6; bx < 6.6; bx += 4.4) for (var by = 3.2; by < 30; by += 6.4) {
+      B(5.6, 0.18, 0.18, 0xa8905a, bx + 2.2, by + 1.6, 6.75, 0, 0, 0.62);
+      B(5.6, 0.18, 0.18, 0xc9a86a, bx + 2.2, by + 1.6, -6.75, 0, 0, -0.62);
+    }
+    // work platforms + hoarding + warning stripes + sign board
+    for (var py = 6.4; py <= 28.8; py += 6.4) B(15.8, 0.22, 1.1, 0x8a6a48, 0, py, 7.1);
+    B(17, 2.6, 0.3, 0x2e6e5e, 0, 1.3, 8.2);
+    for (var hx = -8; hx <= 8; hx += 2) B(1, 0.5, 0.34, hx % 4 === 0 ? 0xf2c230 : 0x222222, hx, 2.85, 8.2);
+    B(9, 2.4, 0.35, 0xf5f2e8, 0, 20, 6.95);
+    B(9, 0.7, 0.38, 0xc0392b, 0, 21.5, 6.95);
+    var poles = mergedBoxes(P); poles.matrixAutoUpdate = false; g.add(poles);
+    g.userData.parts = P.length;
+    var tag = textSprite('竹棚大廈', 0.9, 'rgba(20,83,45,0.92)', '維修中 · Bamboo Scaffold');
+    tag.position.set(0, 35.5, 0); g.add(tag);
+  })();
+
   // ---------- Avatars (detailed characters; memberIdx adds leader props) ----------
   function buildAvatar(c, memberIdx) {
     var g = new THREE.Group();
@@ -3334,6 +3397,7 @@
     if (labelTimer > 0.25) {
       labelTimer = 0;
       if (cityuCluster) cityuCluster.visible = camera.position.distanceTo(cityuCluster.position) < 320; // GG OASA LOD
+      if (scaffoldGroup) scaffoldGroup.visible = camera.position.distanceTo(scaffoldGroup.position) < 320;
       var cands = [];
       for (var li = 0; li < labelSprites.length; li++) {
         var sp = labelSprites[li];
