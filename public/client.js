@@ -968,7 +968,8 @@
       scaffoldLights = [], daiPaiFlames = [], steamPuffs = [], chefArms = [],
       softeeNotes = [], softeeVan = null, clockHands = [],
       winterBulbs = [], winterBeams = [], winterSnow = null,
-      winterStar = null, winterSantaArm = null;
+      winterStar = null, winterSantaArm = null,
+      tramStops = [], tramBell = null, tramAudio = null, tramBoardTimer = 0;
 
   function signPlane(w, h, draw) {
     var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
@@ -1196,8 +1197,97 @@
     });
     var pant = box(0.1, 1.5, 0.1, 0x22262c, -1.5, 5.85, 0, tram); pant.rotation.z = 0.5;
     tram.position.set(-40, 0, 33.6);
-    tram.userData = { x: -40, dir: 1, speed: 6.5 };
+    tram.userData = { x: -40, dir: 1, speed: 6.5, dwell: 0, atStop: '' };
+    tramBell = textSprite('叮叮 Ding Ding', 0.72, 'rgba(14,107,58,0.92)');
+    tramBell.position.set(0, 7.1, 0); tramBell.visible = false; tram.add(tramBell);
+    // Ding-ding bell: two metallic strikes, only after a user gesture (autoplay-safe)
+    document.addEventListener('pointerdown', function unlockTramAudio() {
+      try {
+        if (!tramAudio) tramAudio = new (window.AudioContext || window.webkitAudioContext)();
+        if (tramAudio.state === 'suspended') tramAudio.resume();
+      } catch (e) { /* audio is decorative; never break the park */ }
+    });
+    // Island tram stops (HK style: narrow island, green shelter, green-white sign).
+    // West->east geography matches the real Island line: Sai Ying Pun, Central, Causeway Bay.
+    [{ x: -44, zh: '西營盤', en: 'Sai Ying Pun', no: '29W' },
+     { x: 16, zh: '中環', en: 'Central', no: '47E' },
+     { x: 56, zh: '銅鑼灣', en: 'Causeway Bay', no: '73E' }].forEach(function (s) {
+      var g = new THREE.Group(); g.position.set(s.x, 0, 36.3); scene.add(g);
+      box(9.5, 0.24, 2.3, 0xb9b2a4, 0, 0.12, 0, g);                 // raised island
+      box(9.5, 0.06, 0.38, 0xe8b81e, 0, 0.27, -0.88, g);            // tactile yellow edge
+      box(9.5, 0.05, 0.14, 0xf5f2e8, 0, 0.27, -0.55, g);            // white safety line
+      [-4.2, -1.4, 1.4, 4.2].forEach(function (px) {
+        var post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.0, 7), mat(0x2e6e4e));
+        post.position.set(px, 1.7, 0.85); g.add(post);
+      });
+      box(9.8, 0.16, 2.5, 0x1e7a4a, 0, 3.28, 0.15, g);              // green shelter roof
+      box(9.8, 0.3, 0.1, 0xf2ead6, 0, 3.05, -1.05, g);              // cream fascia
+      box(4.6, 0.12, 0.55, 0x8a6a44, -1.8, 0.78, 0.72, g);          // bench
+      box(4.6, 0.5, 0.1, 0x8a6a44, -1.8, 0.5, 0.95, g);
+      var sign = tcSign(3.9, 1.15, '#0e6b3a', '#ffffff',
+        ['電車站 TRAM STOP ' + s.no, s.zh + ' ' + s.en]);
+      sign.position.set(3.1, 2.45, 0.9); g.add(sign);
+      // Live arrival board (canvas texture, redrawn from the tram's real position)
+      var cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
+      var tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding;
+      var boardMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+      var board = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 1.75), boardMat);
+      board.position.set(-3.4, 2.05, 0.92); g.add(board);
+      box(3.66, 1.9, 0.08, 0x14202c, -3.4, 2.05, 0.88, g);
+      tramStops.push({ x: s.x, zh: s.zh, en: s.en, cv: cv, tex: tex });
+    });
+    drawTramBoards();
   })();
+
+  // Next-tram ETA from the tram's actual simulated position/direction (labelled 約).
+  function tramEta(stopX) {
+    if (!tramGroup) return { secs: 0, dir: 1, here: false };
+    var tu = tramGroup.userData, END = 78;
+    if (tu.dwell > 0 && Math.abs(tu.x - stopX) < 0.6) return { secs: 0, dir: tu.dir, here: true };
+    var dist, arriveDir = tu.dir;
+    if (tu.dir > 0) {
+      if (stopX >= tu.x) dist = stopX - tu.x;
+      else { dist = (END - tu.x) + (END - stopX); arriveDir = -1; }
+    } else {
+      if (stopX <= tu.x) dist = tu.x - stopX;
+      else { dist = (tu.x + END) + (stopX + END); arriveDir = 1; }
+    }
+    return { secs: Math.max(1, Math.round(dist / tu.speed)), dir: arriveDir, here: false };
+  }
+  function drawTramBoards() {
+    tramStops.forEach(function (s) {
+      var g = s.cv.getContext('2d'), eta = tramEta(s.x);
+      g.fillStyle = '#0b1a12'; g.fillRect(0, 0, 512, 256);
+      g.strokeStyle = '#2fae62'; g.lineWidth = 6; g.strokeRect(4, 4, 504, 248);
+      g.textAlign = 'center'; g.fillStyle = '#ffffff';
+      g.font = 'bold 44px "PingFang TC","Microsoft JhengHei",sans-serif';
+      g.fillText(s.zh + ' ' + s.en, 256, 58);
+      g.fillStyle = '#ffd75e';
+      g.font = 'bold 52px "PingFang TC","Microsoft JhengHei",sans-serif';
+      g.fillText(eta.here ? '電車已到站' : '下班電車 約 ' + eta.secs + ' 秒', 256, 132);
+      g.fillStyle = '#bfe8cf';
+      g.font = '600 34px "PingFang TC","Microsoft JhengHei",sans-serif';
+      g.fillText(eta.dir > 0 ? '東行往筲箕灣' : '西行往堅尼地城', 256, 188);
+      g.fillStyle = '#8fd0a8';
+      g.font = '600 28px "PingFang TC","Microsoft JhengHei",sans-serif';
+      g.fillText('後門上車 · 前門落車付款 HK$3.30', 256, 232);
+      s.tex.needsUpdate = true;
+    });
+  }
+  function ringTramBell() {
+    if (!tramAudio || tramAudio.state !== 'running') return;
+    [0, 0.3].forEach(function (off) {
+      [1567, 2093].forEach(function (freq, i) {
+        var o = tramAudio.createOscillator(), gn = tramAudio.createGain();
+        o.type = 'triangle'; o.frequency.value = freq;
+        var t0 = tramAudio.currentTime + off;
+        gn.gain.setValueAtTime(i ? 0.05 : 0.14, t0);
+        gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.55);
+        o.connect(gn); gn.connect(tramAudio.destination);
+        o.start(t0); o.stop(t0 + 0.6);
+      });
+    });
+  }
 
   // Moving HK traffic: red taxis, green minibus, double-decker bus (left-hand traffic)
   function trafficVehicle(kind, color, laneZ, dir, x0, speed) {
@@ -2289,14 +2379,36 @@
       v.group.position.x = v.x;
       v.wheels.forEach(function (w) { w.rotation.y += v.dir * v.speed * dt / 0.46; });
     });
-    // tram shuttles end to end, pauses at termini
+    // tram shuttles end to end, dwells 3s at each island stop with a ding-ding
     if (tramGroup) {
       var tu = tramGroup.userData;
-      tu.x += tu.dir * tu.speed * dt;
-      if (tu.x > 78) { tu.x = 78; tu.dir = -1; }
-      if (tu.x < -78) { tu.x = -78; tu.dir = 1; }
+      if (tu.dwell > 0) {
+        tu.dwell -= dt;
+        if (tramBell) {
+          tramBell.visible = tu.dwell > 1.7;
+          var bp = 1 + Math.sin(t * 14) * 0.08;
+          tramBell.scale.set(4.03 * bp, 0.84 * bp, 1);
+        }
+        if (tu.dwell <= 0 && tramBell) tramBell.visible = false;
+      } else {
+        var prevX = tu.x;
+        tu.x += tu.dir * tu.speed * dt;
+        for (var si = 0; si < tramStops.length; si++) {
+          var sx2 = tramStops[si].x;
+          var crossed = tu.dir > 0 ? (prevX < sx2 && tu.x >= sx2) : (prevX > sx2 && tu.x <= sx2);
+          if (crossed && tu.atStop !== sx2 + ':' + tu.dir) {
+            tu.x = sx2; tu.dwell = 3; tu.atStop = sx2 + ':' + tu.dir;
+            ringTramBell();
+            break;
+          }
+        }
+        if (tu.x > 78) { tu.x = 78; tu.dir = -1; tu.atStop = ''; }
+        if (tu.x < -78) { tu.x = -78; tu.dir = 1; tu.atStop = ''; }
+      }
       tramGroup.position.x = tu.x;
       tramGroup.rotation.y = tu.dir > 0 ? 0 : Math.PI;
+      tramBoardTimer -= dt;
+      if (tramBoardTimer <= 0) { tramBoardTimer = 1; drawTramBoards(); }
     }
     // bamboo-scaffold hoarding warning lights blink amber
     if (scaffoldLights.length) {
@@ -2736,7 +2848,7 @@
   }
 
   // ---------- Main loop ----------
-  var lastT = performance.now(), sendTimer = 0, ledTimer = 0, btnTimer = 0, fpsAcc = 0, fpsN = 0, fpsTimer = 0, lastFerryText = '', lastSent = null, camTmp = new THREE.Vector3();
+  var lastT = performance.now(), sendTimer = 0, ledTimer = 0, btnTimer = 0, fpsAcc = 0, fpsN = 0, fpsTimer = 0, lastFerryText = '', lastTramText = '', lastSent = null, camTmp = new THREE.Vector3();
   function clampPos(p) {
     p.x = Math.max(-80, Math.min(80, p.x));
     p.z = Math.max(-48, Math.min(145, p.z));
@@ -2789,6 +2901,10 @@
       ? '天星小輪：埋岸中（' + (ferryState.timer || 0) + '秒後開出）'
       : '天星小輪：航行中';
     if (ferryText !== lastFerryText) { lastFerryText = ferryText; $('ferryPill').textContent = ferryText; }
+    var centralEta = tramEta(16);
+    var tramText = centralEta.here ? '電車叮叮：中環站已到站'
+      : '電車叮叮：中環站下班約' + centralEta.secs + '秒（' + (centralEta.dir > 0 ? '東行' : '西行') + '）';
+    if (tramText !== lastTramText) { lastTramText = tramText; $('tramPill').textContent = tramText; }
 
     if (me && myAvatar) {
       var p = myAvatar.position;
