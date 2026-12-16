@@ -457,7 +457,7 @@
   // Plaza fountain (Statue Square style) + flag poles
   var fountainWater;
   (function fountain() {
-    var g = new THREE.Group(); g.position.set(0, 0, 2); scene.add(g);
+    var g = new THREE.Group(); g.position.set(0, 0, 11); scene.add(g);
     var rim = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.7, 0.8, 24, 1, true), mat(0xb9ac92));
     rim.position.y = 0.4; g.add(rim);
     fountainWater = new THREE.Mesh(new THREE.CircleGeometry(5.25, 24),
@@ -474,8 +474,8 @@
     scene.userData.fountain = g;
     [-14, 14].forEach(function (x) {
       var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 11, 6), mat(0xd8dee2));
-      pole.position.set(x, 5.5, 2); scene.add(pole);
-      var flag = box(2.6, 1.7, 0.06, x < 0 ? 0xc0392b : 0x1c5fa8, x + 1.35, 10, 2);
+      pole.position.set(x, 5.5, 11); scene.add(pole);
+      var flag = box(2.6, 1.7, 0.06, x < 0 ? 0xc0392b : 0x1c5fa8, x + 1.35, 10, 11);
       flag.name = 'flag';
     });
   })();
@@ -529,34 +529,78 @@
     var glass = glassMaterial(t.tex());
     var roofMat = mat(0x2a3644);
     var body;
-    if (idx === 0) { // Tower 1: BOCHK-style tapered shaft
-      body = new THREE.Mesh(new THREE.CylinderGeometry(t.w * 0.52, t.w * 0.78, t.h, 4, 1), glass);
-      body.rotation.y = Math.PI / 4; body.position.y = t.h / 2; g.add(body);
-      // cross-brace diagonals
-      for (var s = 0; s < 4; s++) {
-        var brace = box(0.32, t.h * 0.96, 0.32, 0xdfeaf4, 0, t.h / 2, 0, g);
-        brace.rotation.z = (s % 2 ? 1 : -1) * 0.1;
-        brace.position.x = (s < 2 ? -1 : 1) * t.w * 0.36;
-        brace.position.z = (s % 2 ? 1 : -1) * t.w * 0.36;
-      }
-      var spire = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.3, 9, 6), mat(0xdfeaf4));
-      spire.position.y = t.h + 4.5; g.add(spire);
-    } else if (idx === 1) { // Tower 2: HSBC-style exposed truss frame
-      body = new THREE.Mesh(new THREE.BoxGeometry(t.w, t.h, t.w), glass);
-      body.position.y = t.h / 2; g.add(body);
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
-        box(0.85, t.h + 1.5, 0.85, 0xc8d2da, c[0] * t.w / 2, (t.h + 1.5) / 2, c[1] * t.w / 2, g);
+    if (idx === 0) { // Tower 1: Bank of China Tower 中銀大廈 — triangular sections stepping up, X-bracing, twin masts
+      var segH = [0.42, 0.30, 0.18, 0.10], segW = [1.0, 0.78, 0.55, 0.34], yBase = 0;
+      segH.forEach(function (frac, si) {
+        var sh = t.h * frac, sw = t.w * segW[si];
+        var seg = new THREE.Mesh(new THREE.CylinderGeometry(sw * 0.62, sw * 0.72, sh, 4, 1), glass);
+        seg.rotation.y = Math.PI / 4;
+        seg.position.set((si % 2 ? 0.7 : -0.7) * si * 0.55, yBase + sh / 2, 0);
+        g.add(seg);
+        // X-brace diagonals on front + back faces of each triangular section
+        [-1, 1].forEach(function (face) {
+          [-1, 1].forEach(function (dir) {
+            var brace = box(0.3, Math.hypot(sh, sw) * 0.98, 0.3, 0xe8f2fa, seg.position.x, yBase + sh / 2, face * sw * 0.52, g);
+            brace.rotation.z = dir * Math.atan2(sw * 0.9, sh);
+          });
+          box(sw * 1.02, 0.34, 0.3, 0xe8f2fa, seg.position.x, yBase + 0.2, face * sw * 0.52, g);
+        });
+        yBase += sh;
       });
-      for (var ty = 6; ty < t.h; ty += 8.5) box(t.w + 1.1, 0.8, t.w + 1.1, 0xb9c6d2, 0, ty, 0, g);
-      box(t.w + 0.6, 1.6, t.w + 0.6, 0xffd9a0, 0, 1.2, 0, g, // warm uplight plinth
-        new THREE.MeshBasicMaterial({ color: 0xffc98a }));
-    } else if (idx === 2) { // Tower 3: black glass + silver fins
-      body = new THREE.Mesh(new THREE.BoxGeometry(t.w, t.h, t.w), glass);
-      body.position.y = t.h / 2; g.add(body);
-      for (var fx = -t.w / 2; fx <= t.w / 2; fx += 1.55) {
-        box(0.22, t.h, 0.5, 0xc9d6e2, fx, t.h / 2, t.w / 2 + 0.18, g);
-        box(0.22, t.h, 0.5, 0xc9d6e2, fx, t.h / 2, -t.w / 2 - 0.18, g);
+      // slanted crown + twin antenna masts (BOCHK signature)
+      var crown = box(t.w * 0.4, 3.2, t.w * 0.4, 0, 0.8, t.h + 1.2, 0, g, glass);
+      crown.rotation.z = 0.28;
+      [-1.1, 1.1].forEach(function (mx) {
+        var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.22, 10.5, 6), mat(0xe8f2fa));
+        mast.position.set(mx + 0.8, t.h + 6.2, 0); g.add(mast);
+      });
+    } else if (idx === 1) { // Tower 2: HSBC Main Building 滙豐總行 — 8 masts, 5 suspension-truss levels, open plaza, escalators, lions
+      body = new THREE.Mesh(new THREE.BoxGeometry(t.w - 1.6, t.h - 4.5, t.w - 1.6), glass);
+      body.position.y = 4.5 + (t.h - 4.5) / 2; g.add(body); // raised: open ground plaza beneath
+      var mastMat = mat(0xd4dde4), trussMat = mat(0xb9c6d2);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (c) {
+        box(0.8, t.h + 2.2, 0.8, 0, c[0] * t.w / 2, (t.h + 2.2) / 2, c[1] * t.w / 2, g, mastMat);
+      });
+      for (var lvl = 0; lvl < 5; lvl++) { // five double-height truss bands
+        var ty = 5.5 + lvl * (t.h - 6) / 4.4;
+        box(t.w + 1.2, 0.85, t.w + 1.2, 0, 0, ty, 0, g, trussMat);
+        [-1, 1].forEach(function (face) {
+          [-1, 1].forEach(function (dir) {
+            var diag = box(0.34, 4.6, 0.34, 0, dir * t.w * 0.24, ty + 2.1, face * (t.w / 2 + 0.35), g, trussMat);
+            diag.rotation.z = dir * 0.72;
+          });
+        });
       }
+      // roof maintenance crane rail + helipad ring (HSBC roof signature)
+      box(t.w * 0.7, 0.5, 1.1, 0x8a97a4, 0, t.h + 2.6, 0, g);
+      var heli = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 6, 24),
+        new THREE.MeshBasicMaterial({ color: 0xffd75e }));
+      heli.rotation.x = Math.PI / 2; heli.position.y = t.h + 2.35; g.add(heli);
+      // escalator wedge rising into the open plaza + bronze lions at entrance
+      var esc = box(3.4, 0.5, 9.5, 0x9fb0be, 0, 2.3, t.w / 2 + 3.6, g);
+      esc.rotation.x = -0.42;
+      [-3.4, 3.4].forEach(function (lx) {
+        box(1.1, 1.5, 2.0, 0x8a6a3e, lx, 0.95, t.w / 2 + 6.4, g);
+        var lionHead = new THREE.Mesh(new THREE.SphereGeometry(0.62, 9, 7), mat(0x9a7a48));
+        lionHead.position.set(lx, 2.0, t.w / 2 + 7.1); g.add(lionHead);
+        box(1.4, 0.35, 2.5, 0x6e5a3e, lx, 0.18, t.w / 2 + 6.4, g);
+      });
+      box(t.w + 0.6, 1.1, t.w + 0.6, 0, 0, 0.55, 0, g, // subtle warm uplight under trusses (no orange stripes)
+        new THREE.MeshBasicMaterial({ color: 0xffc98a }));
+    } else if (idx === 2) { // Tower 3: black-glass silver-fin landmark (240 m identity from the space)
+      body = new THREE.Mesh(new THREE.CylinderGeometry(t.w * 0.60, t.w * 0.72, t.h, 4, 1), glass);
+      body.rotation.y = Math.PI / 4; body.position.y = t.h / 2; g.add(body);
+      for (var fx = -t.w / 2; fx <= t.w / 2; fx += 1.35) { // full-height silver fins, all faces
+        box(0.22, t.h, 0.55, 0xd6e2ec, fx, t.h / 2, t.w / 2 + 0.16, g);
+        box(0.22, t.h, 0.55, 0xd6e2ec, fx, t.h / 2, -t.w / 2 - 0.16, g);
+        box(0.55, t.h, 0.22, 0xd6e2ec, t.w / 2 + 0.16, t.h / 2, fx, g);
+        box(0.55, t.h, 0.22, 0xd6e2ec, -t.w / 2 - 0.16, t.h / 2, fx, g);
+      }
+      for (var band = 8; band < t.h; band += 8.4) { // horizontal silver banding
+        box(t.w + 0.85, 0.42, t.w + 0.85, 0xb9c9d8, 0, band, 0, g);
+      }
+      var finCrown = box(t.w * 0.62, 2.6, t.w * 0.62, 0, 0, t.h + 1.3, 0, g, glass);
+      box(0.3, 5.5, 0.3, 0xd6e2ec, 0, t.h + 5.2, 0, g); // central fin mast
     } else if (idx === 3) { // Tower 4: Cheung Kong Center-style stepped crown
       body = new THREE.Mesh(new THREE.BoxGeometry(t.w, t.h, t.w), glass);
       body.position.y = t.h / 2; g.add(body);
@@ -598,6 +642,106 @@
     npc.traverse(function (o) { o.userData.member = t; });
     memberMeshes.push(npc);
   });
+
+  // ---------- Main Tower 主塔 — Marcus's command centre ----------
+  // Architecture follows Hong Kong Legislative Council Complex (Tamar):
+  // low-rise civic block, big slanted roof, tapered glass curtain facade,
+  // cylindrical drum chamber, stone podium with steps and colonnade.
+  var MARCUS = {
+    name: '主塔 Main Tower', func: '總指揮中心', leader: 'Marcus',
+    role: 'Tower 2 首席網站開發架構工程師 · 全園總協調員（最高權限）— 長期 debug／升級兩個 Muse space 同多人網站，保持三邊同步；用 Gemini deep research／task 轉譯程式碼，確保網站版同 Muse space 一致',
+    replies: [
+      '收到，我即刻開 Gemini deep research 查證，再落手改。',
+      '明白，呢個我親自跟 — 三邊（兩個 space＋網站）一齊同步。',
+      '好，我先 debug 定位問題，再升級，改完實測先匯報。',
+      '收到，總協調員接手，唔使擔心。',
+    ],
+    results: [
+      '完成（模擬）：已修復並同步兩個 Muse space 同多人網站，三邊一致，實測通過。',
+      '完成（模擬）：Gemini 轉譯完畢，程式碼已對齊 Muse space 版本。',
+      '完成（模擬）：debug 完畢，冇發現異常，繼續長期監察同升級。',
+      '完成（模擬）：升級已部署，網站同 space 畫面保持一致。',
+    ],
+  };
+  var mainTowerGroup = new THREE.Group();
+  (function buildMainTower() {
+    var g = mainTowerGroup; g.position.set(0, 0, -7); scene.add(g);
+    var stone = mat(0xb8b0a0), stoneDark = mat(0x8f887a), bronze = mat(0x6e5a3e);
+    // Stone podium + broad ceremonial steps (front, facing harbour/plaza)
+    box(32, 1.1, 17, 0, 0, 0.55, 0, g, stone);
+    box(33.4, 0.45, 18.4, 0, 0, 0.22, 0, g, stoneDark);
+    for (var si = 0; si < 4; si++) box(15 - si * 0.7, 0.28, 1.15, 0, 0, 0.14 + si * 0.28, 9.1 - si * 0.55, g, stone);
+    // Tapered glass main block (facade inclines as it rises, LegCo profile)
+    var legcoTex = facadeTexture('#8fb6d8', '#3d5f82', 0.45, 16, 7, 'rgba(235,244,252,.75)');
+    var glass = glassMaterial(legcoTex);
+    var block = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 1.0, 9.5, 4, 1), glass);
+    block.rotation.y = Math.PI / 4; block.scale.set(17.5, 1, 8.6);
+    block.position.set(-2.2, 5.85, -0.6); g.add(block);
+    // Stone-clad side wings framing the glass facade
+    box(2.6, 10.2, 12.6, 0, -15.1, 6.1, -0.6, g, stone);
+    box(2.6, 10.2, 12.6, 0, 10.7, 6.1, -0.6, g, stone);
+    // Colonnade of slim pillars across the front
+    for (var px = -13.5; px <= 9.5; px += 2.3) {
+      var pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 9.6, 8), mat(0xd8d2c4));
+      pillar.position.set(px, 5.9, 5.6); g.add(pillar);
+    }
+    box(26.5, 0.55, 1.1, 0, -2.2, 10.85, 5.6, g, stone); // entablature beam
+    // Signature slanted roof: one huge inclined plane overhanging the facade
+    var roof = box(30.5, 0.55, 16.5, 0x46525e, -2.2, 12.6, -0.4, g,
+      new THREE.MeshLambertMaterial({ color: 0x54626e, emissive: 0x2c3844, emissiveIntensity: 0.35 }));
+    roof.rotation.x = 0.30;
+    var roofLip = box(30.5, 0.85, 0.5, 0, -2.2, 10.35, 7.55, g, bronze);
+    roofLip.rotation.x = 0.30;
+    var roofRidge = box(30.5, 0.7, 0.6, 0, -2.2, 14.85, -8.35, g, stoneDark);
+    // Skylight strip along the slanted roof
+    var skylight = box(24, 0.18, 2.6, 0, -2.2, 13.15, -2.2, g,
+      new THREE.MeshBasicMaterial({ color: 0x9fd4ff }));
+    skylight.rotation.x = 0.30;
+    // Drum chamber (cylindrical council chamber) on the east side
+    var drum = new THREE.Group(); drum.position.set(13.6, 0, 2.6); g.add(drum);
+    var drumTex = facadeTexture('#a8c8e2', '#4a6d94', 0.5, 14, 6, 'rgba(240,248,255,.8)');
+    var drumBody = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.9, 8.6, 22), glassMaterial(drumTex));
+    drumBody.position.y = 5.4; drum.add(drumBody);
+    [2.2, 5.4, 8.6].forEach(function (y) {
+      var band = new THREE.Mesh(new THREE.TorusGeometry(4.72 - (y - 2.2) * 0.045, 0.14, 6, 28), bronze);
+      band.rotation.x = Math.PI / 2; band.position.y = y; drum.add(band);
+    });
+    var drumRoof = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 4.9, 1.5, 22), mat(0x54626e));
+    drumRoof.position.y = 10.45; drum.add(drumRoof);
+    var drumCap = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffd75e }));
+    drumCap.position.y = 11.2; drum.add(drumCap);
+    // Entrance: warm lobby glow, canopy, gold 主塔 plaque
+    box(11, 3.4, 0.5, 0, -2.2, 2.8, 5.05, g,
+      new THREE.MeshLambertMaterial({ color: 0xffe0ae, emissive: 0xffbe78, emissiveIntensity: 0.85 }));
+    box(13, 0.35, 3.2, 0x33475e, -2.2, 4.75, 6.2, g);
+    var plaque = textSprite('主塔 Main Tower', 1.05, 'rgba(120,84,8,0.92)', '總指揮中心 · Marcus');
+    plaque.position.set(-2.2, 8.1, 6.4); g.add(plaque);
+    // Debug/development screens flanking the entrance (Marcus's office displays)
+    var screens = [];
+    [-9.6, 5.2].forEach(function (x) {
+      var scr = box(4.6, 2.9, 0.22, 0, x, 3.1, 5.9, g,
+        new THREE.MeshBasicMaterial({ color: 0x0d2138 }));
+      screens.push(scr);
+      for (var li = 0; li < 5; li++) {
+        box(1.6 + (li % 3) * 0.8, 0.16, 0.06, 0, x - 0.7 + (li % 2) * 0.5, 4.05 - li * 0.48, 6.05, g,
+          new THREE.MeshBasicMaterial({ color: li % 2 ? 0x6fc3ff : 0x37e08b }));
+      }
+      box(0.24, 1.7, 0.24, 0x33475e, x, 0.85, 5.9, g);
+    });
+    scene.userData.mainScreens = screens;
+    blobShadow(g, 15, 0.04).scale.set(1.15, 0.62, 1);
+    // Marcus NPC on the podium steps (Cheng himself, stylised: navy blazer, glasses, laptop)
+    var npc = buildAvatar(
+      { name: 'Marcus', skin: 0xf2c79b, hair: 0x1a1a1a, top: 0x1c2f4a, bottom: 0x2c2c34, acc: 'glasses', accColor: 0x222222 }, 5);
+    npc.position.set(2.6, 1.1, 3.4); npc.userData.baseY = 1.1; g.add(npc);
+    var nameTag = textSprite('Marcus', 0.9, 'rgba(150,104,8,0.94)', '總協調員');
+    nameTag.position.set(2.6, 4.6, 3.4); g.add(nameTag);
+    npc.userData.member = MARCUS;
+    npc.traverse(function (o) { o.userData.member = MARCUS; });
+    memberMeshes.push(npc);
+    g.traverse(function (o) { if (!o.userData.member) o.userData.member = MARCUS; });
+  })();
 
   // ---------- Avatars (detailed characters; memberIdx adds leader props) ----------
   function buildAvatar(c, memberIdx) {
@@ -688,6 +832,24 @@
         var lens = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.025, 6, 14), mat(0x333333));
         lens.position.set(x, 2.32, 0.41); g.add(lens);
       });
+    }
+    if (memberIdx === 5) { // Marcus: laptop with code screen + gold coordinator badge
+      var laptop = new THREE.Group(); laptop.position.set(0, 1.18, 0.52); laptop.rotation.x = -0.35; g.add(laptop);
+      box(0.78, 0.05, 0.55, 0x2a2f36, 0, 0, 0, laptop);
+      var screenM = box(0.78, 0.55, 0.04, 0x0a1420, 0, 0.28, -0.26, laptop,
+        new THREE.MeshBasicMaterial({ color: 0x0d2138 }));
+      screenM.rotation.x = 0.5;
+      for (var ci = 0; ci < 4; ci++) {
+        box(0.34 + (ci % 2) * 0.22, 0.045, 0.02, 0x37e08b, -0.08, 0.42 - ci * 0.12, -0.19 + ci * 0.045, laptop,
+          new THREE.MeshBasicMaterial({ color: ci % 2 ? 0x6fc3ff : 0x37e08b }));
+      }
+      var badge = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 5),
+        new THREE.MeshBasicMaterial({ color: 0xffd75e }));
+      badge.rotation.x = Math.PI / 2; badge.position.set(-0.28, 1.62, 0.28); g.add(badge);
+      var halo = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.035, 6, 28),
+        new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0.75 }));
+      halo.rotation.x = Math.PI / 2; halo.position.y = 0.09; g.add(halo);
+      g.userData.aura = halo;
     }
     g.userData.armL = armL; g.userData.armR = armR;
     return g;
@@ -874,6 +1036,11 @@
   var currentMember = null;
   function buildTowerBar() {
     var bar = $('towerBar'); bar.innerHTML = '';
+    var mb = document.createElement('button');
+    mb.textContent = '主塔 · Marcus（總協調員）';
+    mb.style.borderColor = '#ffd75e'; mb.style.color = '#ffd75e'; mb.style.fontWeight = '700';
+    mb.onclick = function () { openMember(MARCUS); };
+    bar.appendChild(mb);
     TOWERS.forEach(function (t) {
       var b = document.createElement('button');
       b.textContent = t.name + ' · ' + t.leader;
@@ -910,11 +1077,13 @@
     typing.textContent = currentMember.leader + ' 打字中…';
     log.appendChild(typing); log.scrollTop = log.scrollHeight;
     setTimeout(function () {
-      typing.textContent = currentMember.leader + '：' + SIM_REPLIES[Math.floor(Math.random() * SIM_REPLIES.length)];
+      var replies = currentMember.replies || SIM_REPLIES;
+      typing.textContent = currentMember.leader + '：' + replies[Math.floor(Math.random() * replies.length)];
       log.scrollTop = log.scrollHeight;
       setTimeout(function () {
+        var results = currentMember.results || SIM_RESULTS;
         var done = document.createElement('div');
-        done.textContent = currentMember.leader + '：' + SIM_RESULTS[Math.floor(Math.random() * SIM_RESULTS.length)];
+        done.textContent = currentMember.leader + '：' + results[Math.floor(Math.random() * results.length)];
         log.appendChild(done); log.scrollTop = log.scrollHeight;
       }, 1600 + Math.random() * 1600);
     }, 900 + Math.random() * 900);
@@ -933,7 +1102,7 @@
     if (moved > 6 || !me) return;
     var mouse = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     raycaster.setFromCamera(mouse, camera);
-    var hits = raycaster.intersectObjects(memberMeshes, true);
+    var hits = raycaster.intersectObjects(memberMeshes.concat([mainTowerGroup]), true);
     if (hits.length && hits[0].object.userData.member) openMember(hits[0].object.userData.member);
   });
 
@@ -1044,11 +1213,16 @@
       jet.scale.set(1 + Math.sin(t * 6) * 0.08, 1 + Math.sin(t * 7.3) * 0.12, 1 + Math.cos(t * 6) * 0.08);
       fountainWater.rotation.z = t * 0.15;
     }
+    if (scene.userData.mainScreens) {
+      scene.userData.mainScreens.forEach(function (scr, i) {
+        scr.material.color.setHSL(0.58, 0.65, 0.10 + Math.sin(t * 2.2 + i * 1.7) * 0.035);
+      });
+    }
     if (TOWERS[3].group && TOWERS[3].group.userData.beacon) {
       TOWERS[3].group.userData.beacon.material.color.setHex(Math.sin(t * 2.4) > 0 ? 0xff5544 : 0x771f16);
     }
     memberMeshes.forEach(function (npc, i) {
-      npc.position.y = Math.sin(t * 1.6 + i * 1.3) * 0.045; // idle breathing
+      npc.position.y = (npc.userData.baseY || 0) + Math.sin(t * 1.6 + i * 1.3) * 0.045; // idle breathing
       if (npc.userData.wheel) npc.userData.wheel.rotation.z = t * 0.7;
       if (npc.userData.aura) npc.userData.aura.rotation.z = t * 1.4;
     });
