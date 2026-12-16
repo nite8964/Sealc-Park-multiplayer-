@@ -583,31 +583,58 @@
     var glass = glassMaterial(t.tex());
     var roofMat = mat(0x2a3644);
     var body;
-    if (idx === 0) { // Tower 1: Bank of China Tower 中銀大廈 — triangular sections stepping up, X-bracing, twin masts
+    if (idx === 0) { // Tower 1: Bank of China Tower 中銀大廈 (367m, I.M. Pei) — four triangular
+      // quarter-sections stepping up, bold X-bracing on ALL faces, twin masts.
+      // GG OASA optimization (Gemini research 17 Dec 01:47): every brace/band/column/mast
+      // merged into ONE vertex-colour mesh (was 26 separate meshes = 26 draws -> 1).
       var segH = [0.42, 0.30, 0.18, 0.10], segW = [1.0, 0.78, 0.55, 0.34], yBase = 0;
+      var braceParts = [];
       segH.forEach(function (frac, si) {
         var sh = t.h * frac, sw = t.w * segW[si];
         var seg = new THREE.Mesh(new THREE.CylinderGeometry(sw * 0.62, sw * 0.72, sh, 4, 1), glass);
         seg.rotation.y = Math.PI / 4;
         seg.position.set((si % 2 ? 0.7 : -0.7) * si * 0.55, yBase + sh / 2, 0);
+        seg.matrixAutoUpdate = false; seg.updateMatrix();
         g.add(seg);
-        // X-brace diagonals on front + back faces of each triangular section
+        var cx = seg.position.x, cy = yBase + sh / 2, diag = Math.hypot(sh, sw) * 0.98;
+        var ang = Math.atan2(sw * 0.9, sh);
+        // bold X-braces on all four faces (front/back rotate z, sides rotate x)
         [-1, 1].forEach(function (face) {
           [-1, 1].forEach(function (dir) {
-            var brace = box(0.3, Math.hypot(sh, sw) * 0.98, 0.3, 0xe8f2fa, seg.position.x, yBase + sh / 2, face * sw * 0.52, g);
-            brace.rotation.z = dir * Math.atan2(sw * 0.9, sh);
+            braceParts.push([0.48, diag, 0.48, 0xf2f8ff, cx, cy, face * sw * 0.52, 0, 0, dir * ang]);
+            braceParts.push([0.48, diag, 0.48, 0xf2f8ff, cx + face * sw * 0.52, cy, 0, dir * ang, 0, 0]);
           });
-          box(sw * 1.02, 0.34, 0.3, 0xe8f2fa, seg.position.x, yBase + 0.2, face * sw * 0.52, g);
+          braceParts.push([sw * 1.04, 0.5, 0.48, 0xf2f8ff, cx, yBase + 0.25, face * sw * 0.52]);
+          braceParts.push([0.48, 0.5, sw * 1.04, 0xf2f8ff, cx + face * sw * 0.52, yBase + 0.25, 0]);
+        });
+        // corner columns frame each triangular section
+        [-1, 1].forEach(function (sx) {
+          [-1, 1].forEach(function (sz) {
+            braceParts.push([0.55, sh, 0.55, 0xdcecf8, cx + sx * sw * 0.5, cy, sz * sw * 0.5]);
+          });
         });
         yBase += sh;
       });
-      // slanted crown + twin antenna masts (BOCHK signature)
+      // twin antenna masts + mast crossbar (BOCHK signature), merged too
+      [-1.1, 1.1].forEach(function (mx) {
+        braceParts.push([0.3, 11.5, 0.3, 0xf2f8ff, mx + 0.8, t.h + 6.6, 0]);
+        braceParts.push([0.16, 2.6, 0.16, 0xffd75e, mx + 0.8, t.h + 13.2, 0]);
+      });
+      braceParts.push([2.6, 0.3, 0.3, 0xf2f8ff, 0.8, t.h + 9.4, 0]);
+      // entrance steps + red BOCHK sign board at podium front
+      braceParts.push([7.5, 0.35, 2.6, 0xcfd8e0, 0, 0.18, t.w / 2 + 3.4]);
+      braceParts.push([6.2, 0.35, 1.9, 0xb9c6d2, 0, 0.52, t.w / 2 + 3.1]);
+      braceParts.push([5.6, 1.15, 0.3, 0xb01e24, 0, 4.6, t.w / 2 + 2.35]);
+      var braces = mergedBoxes(braceParts);
+      braces.matrixAutoUpdate = false; g.add(braces);
+      g.userData.bocBraceParts = braceParts.length;
+      // slanted crown (glass, kept separate for the facade texture)
       var crown = box(t.w * 0.4, 3.2, t.w * 0.4, 0, 0.8, t.h + 1.2, 0, g, glass);
       crown.rotation.z = 0.28;
-      [-1.1, 1.1].forEach(function (mx) {
-        var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.22, 10.5, 6), mat(0xe8f2fa));
-        mast.position.set(mx + 0.8, t.h + 6.2, 0); g.add(mast);
-      });
+      var bocTag = textSprite('中銀大廈', 1.0, 'rgba(120,16,22,0.92)', 'Bank of China Tower');
+      bocTag.position.set(0, t.h * 0.62, t.w * 0.85);
+      bocTag.userData.labelPriority = 1;
+      g.add(bocTag);
     } else if (idx === 1) { // Tower 2: HSBC Main Building 滙豐總行 — 8 masts, 5 suspension-truss levels, open plaza, escalators, lions
       body = new THREE.Mesh(new THREE.BoxGeometry(t.w - 1.6, t.h - 4.5, t.w - 1.6), glass);
       body.position.y = 4.5 + (t.h - 4.5) / 2; g.add(body); // raised: open ground plaza beneath
@@ -3117,11 +3144,30 @@
   // ---------- Main loop ----------
   var labelTimer = 1, labelTmp = new THREE.Vector3(), perfTimer = 0, lastFps = 0, effectsCut = false;
   var lastT = performance.now(), sendTimer = 0, ledTimer = 0, btnTimer = 0, fpsAcc = 0, fpsN = 0, fpsTimer = 0, lastFerryText = '', lastTramText = '', lastSent = null, camTmp = new THREE.Vector3();
+  // Road network guarantee (Cheng 17 Dec: roads must actually pass): the CityU /
+  // Festival Walk cluster sits at x=-104, but the old clamp stopped everyone at
+  // x=-80, so the connecting road was unreachable. West corridor (z -34..22)
+  // now opens to x=-128; tower footprints push walkers/drivers out so buildings
+  // are solid while every road corridor stays clear (route-tested in node).
+  var TOWER_SOLIDS = TOWERS.map(function (t) { return { x: t.x, z: t.z, r: t.w * 0.66 }; });
+  TOWER_SOLIDS.push({ x: 0, z: -7, r: 9 }); // Main Tower drum
   function clampPos(p) {
-    p.x = Math.max(-80, Math.min(80, p.x));
+    var westLimit = (p.z > -34 && p.z < 22) ? -128 : -80;
+    p.x = Math.max(westLimit, Math.min(80, p.x));
     p.z = Math.max(-48, Math.min(145, p.z));
     if (mode !== 'ferry' && p.z > 47 && p.z < 105 && Math.abs(p.x) > 7) {
       p.z = p.z < 76 ? 47 : 105;
+    }
+    if (mode !== 'ferry') {
+      for (var si = 0; si < TOWER_SOLIDS.length; si++) {
+        var s = TOWER_SOLIDS[si];
+        var dx = p.x - s.x, dz = p.z - s.z, d2 = dx * dx + dz * dz;
+        if (d2 < s.r * s.r && d2 > 0.0001) {
+          var d = Math.sqrt(d2);
+          p.x = s.x + dx / d * s.r;
+          p.z = s.z + dz / d * s.r;
+        }
+      }
     }
   }
   function animate(now) {
