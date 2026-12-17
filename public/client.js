@@ -40,8 +40,23 @@
     if (c.acc === 'bow') { g.beginPath(); g.arc(52, 12, 6, 0, 7); g.arc(62, 12, 6, 0, 7); g.fill(); }
     if (c.acc === 'phones') { g.fillRect(23, 18, 6, 14); g.fillRect(51, 18, 6, 14); g.fillRect(25, 8, 30, 5); }
     if (c.acc === 'glasses') { g.strokeStyle = hex(c.accColor); g.lineWidth = 2.5; g.strokeRect(28, 22, 10, 8); g.strokeRect(42, 22, 10, 8); }
-    g.fillStyle = '#222'; g.fillRect(33, 25, 3, 4); g.fillRect(44, 25, 3, 4);
-    g.strokeStyle = '#a55'; g.lineWidth = 1.6; g.beginPath(); g.arc(40, 32, 4, 0.2, Math.PI - 0.2); g.stroke();
+    // anime face: big eyes with iris+highlight, lashes, blush, spiky fringe
+    [33, 47].forEach(function (cx) {
+      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(cx, 27, 4.5, 6, 0, 0, 7); g.fill();
+      g.fillStyle = '#2a4a8a'; g.beginPath(); g.ellipse(cx, 28, 3, 4.5, 0, 0, 7); g.fill();
+      g.fillStyle = '#14141c'; g.beginPath(); g.ellipse(cx, 28, 1.5, 2.6, 0, 0, 7); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(cx - 1.2, 25, 1.3, 0, 7); g.fill();
+      g.strokeStyle = '#1a1a22'; g.lineWidth = 2; g.beginPath(); g.arc(cx, 26, 5, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+    });
+    g.fillStyle = 'rgba(255,168,184,.85)';
+    g.beginPath(); g.ellipse(28, 33, 4, 2, 0, 0, 7); g.ellipse(52, 33, 4, 2, 0, 0, 7); g.fill();
+    g.fillStyle = hex(c.hair);
+    [27, 34, 40, 46, 53].forEach(function (x, i) {
+      g.beginPath(); g.moveTo(x - 4, 16); g.lineTo(x + 4, 16); g.lineTo(x, 24 - (i % 2) * 3); g.fill();
+    });
+    g.strokeStyle = hex(c.hair); g.lineWidth = 2.4;
+    g.beginPath(); g.moveTo(42, 9); g.quadraticCurveTo(48, 2, 54, 6); g.stroke();
+    g.strokeStyle = '#c05a6a'; g.lineWidth = 1.6; g.beginPath(); g.arc(40, 34, 3.4, 0.2, Math.PI - 0.2); g.stroke();
   }
 
   function renderCharSelect() {
@@ -410,10 +425,26 @@
     });
     var sign = textSprite('紅磡海底隧道', 1.3, 'rgba(12,60,40,0.9)', 'Cross-Harbour Tunnel');
     sign.position.set(0, 18.5, 2); g.add(sign);
-    for (var i = 0; i < 4; i++) {
-      box(2.2, 3, 2.6, 0xd9d2c2, -11 + i * 7.2, 1.5, 14, g);
-      box(3, 0.35, 3.4, 0x2e6e5e, -11 + i * 7.2, 3.2, 14, g);
-    }
+    // HKeToll free-flow gantries (17 Dec 09:27 sync from dynamic; Gemini
+    // gg-oasa-round-2026-12-17-0927): old toll booths removed, two overhead
+    // gantries with sensor/camera boxes merged into ONE vertex-colour mesh
+    // (8 booth meshes -> 1 draw). No stopping, lanes stay passable.
+    var GP = [];
+    function GB(w,h,d,c,x,y,z){ GP.push([w,h,d,c,x,y,z,0,0,0]); }
+    [11, 17].forEach(function (gz) {
+      GB(0.55, 7.5, 0.55, 0x8a97a3, -13, 3.75, gz); GB(0.55, 7.5, 0.55, 0x8a97a3, 13, 3.75, gz);
+      GB(27, 0.7, 0.7, 0x708090, 0, 7.6, gz);
+      GB(27, 0.35, 0.35, 0x9fb4c4, 0, 6.7, gz);
+      for (var lx = -9; lx <= 9; lx += 6) {
+        GB(1.5, 0.55, 0.8, 0x22344a, lx, 6.25, gz);      // sensor unit per lane
+        GB(0.5, 0.5, 0.5, 0xf2c230, lx, 5.8, gz);        // camera/tag reader
+      }
+      GB(10, 1.5, 0.3, 0x0e5a3c, 0, 8.8, gz);            // HKeToll sign board
+      GB(10, 0.4, 0.34, 0xffffff, 0, 8.35, gz);
+    });
+    var gantries = mergedBoxes(GP); gantries.matrixAutoUpdate = false; g.add(gantries);
+    var tollTag = textSprite('易通行 HKeToll', 0.75, 'rgba(14,90,60,0.92)', '不停車繳費');
+    tollTag.position.set(0, 11.5, 14); g.add(tollTag);
   })();
 
   // Cruise ship moored in the harbour (east)
@@ -1125,73 +1156,186 @@
     tag.position.set(0, 35.5, 0); g.add(tag);
   })();
 
-  // ---------- Avatars (detailed characters; memberIdx adds leader props) ----------
+  // ---------- 會展 HKCEC (17 Dec 09:27 round, sync from dynamic) ----------
+  // Marcus addition: Wan Chai waterfront HKCEC — bird-wing curved roof,
+  // glass curtain walls floors 1-5, HKTDC booth massing inside, date-aware
+  // LED (offline snapshot drawn once, never a live feed).
+  // GG OASA optimization (Gemini gg-oasa-round-2026-12-17-0927): roof/floors
+  // merged vertex-colour = 1 draw, glass = 1, booths InstancedMesh = 1,
+  // LED canvas = 1, label = 1 (5 total); HKeToll merge above saves 7, so
+  // net scene draws go DOWN this round. Group culled beyond 320 units.
+  var hkcecGroup = null;
+  (function buildHKCEC() {
+    var g = new THREE.Group(); g.position.set(54, 0, 12); g.rotation.y = -0.12;
+    scene.add(g); hkcecGroup = g;
+    var P = [], G = [];
+    function B(w,h,d,c,x,y,z,rx,ry,rz){ P.push([w,h,d,c,x,y,z,rx||0,ry||0,rz||0]); }
+    function GL(w,h,d,c,x,y,z,rx,ry,rz){ G.push([w,h,d,c,x,y,z,rx||0,ry||0,rz||0]); }
+    B(34, 0.5, 20, 0xb9ac94, 0, 0.25, 0);                       // podium slab
+    for (var f = 0; f < 5; f++) {                               // floors 1-5
+      var fy = 1.6 + f * 2.6;
+      B(30 - f * 0.8, 0.45, 15 - f * 0.5, 0xd8dee2, 0, fy - 1.15, 0); // floor plate
+      GL(29.4 - f * 0.8, 2.1, 0.25, 0x7fb8d8, 0, fy, 7.35 - f * 0.25); // harbour glass
+      GL(29.4 - f * 0.8, 2.1, 0.25, 0x6aa8cc, 0, fy, -7.35 + f * 0.25);
+      GL(0.25, 2.1, 14.4 - f * 0.5, 0x8fc4e0, -14.7 + f * 0.4, fy, 0);
+      GL(0.25, 2.1, 14.4 - f * 0.5, 0x8fc4e0, 14.7 - f * 0.4, fy, 0);
+    }
+    // Bird-wing roof: segmented curved slabs sweeping up to harbour side,
+    // aluminium grey with lighter ridge, wing tips at both ends
+    for (var s = 0; s < 9; s++) {
+      var sx = -16 + s * 4, lift = Math.sin((s / 8) * Math.PI) * 2.6;
+      B(4.3, 0.5, 19, s % 2 ? 0xc8d2da : 0xd6dee6, sx, 15.6 + lift, 0.6, -0.16, 0, (s - 4) * -0.045);
+    }
+    B(35, 0.6, 1.2, 0xeef3f7, 0, 18.9, -2.2, -0.16, 0, 0);      // ridge
+    B(6, 0.45, 15, 0xc8d2da, -19.5, 16.4, 0.4, -0.16, 0, 0.34);  // west wing tip
+    B(6, 0.45, 15, 0xc8d2da, 19.5, 16.4, 0.4, -0.16, 0, -0.34);  // east wing tip
+    for (var cx = -14; cx <= 14; cx += 4) B(0.5, 14.5, 0.5, 0x9fb4c4, cx, 7.6, 7.6); // mullions
+    B(12, 2.4, 0.4, 0x0e3a5c, 0, 3.4, 7.85);                     // entrance sign band
+    B(16, 0.7, 3, 0xd8cdb2, 0, 0.55, 8.8);                       // entrance steps
+    var solid = mergedBoxes(P); solid.matrixAutoUpdate = false; g.add(solid);
+    var glass = mergedBoxes(G, new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false }));
+    glass.matrixAutoUpdate = false; g.add(glass);
+    // HKTDC booth massing: one InstancedMesh, per-instance colours (1 draw)
+    var boothGeo = new THREE.BoxGeometry(1.9, 1.5, 1.4);
+    var booths = new THREE.InstancedMesh(boothGeo,
+      new THREE.MeshBasicMaterial({ vertexColors: false }), 60);
+    var m4 = new THREE.Matrix4(), col = new THREE.Color(), bi = 0;
+    var boothCols = [0xd94f4f, 0x2a6db0, 0xf2c14e, 0x2e9e6b, 0x7a4fd9, 0xf5f2e8];
+    for (var bf = 0; bf < 3 && bi < 60; bf++)
+      for (var bx2 = -12; bx2 <= 12 && bi < 60; bx2 += 3)
+        for (var bz2 = -4.5; bz2 <= 4.5 && bi < 60; bz2 += 4.5) {
+          m4.makeTranslation(bx2, 2.2 + bf * 2.6, bz2);
+          booths.setMatrixAt(bi, m4);
+          booths.setColorAt(bi, col.setHex(boothCols[bi % boothCols.length]));
+          bi++;
+        }
+    booths.count = bi; booths.matrixAutoUpdate = false; g.add(booths);
+    // Date-aware LED: drawn ONCE from today's date (offline snapshot)
+    var ledTex = canvasTex(512, 96, function (c) {
+      c.fillStyle = '#061a3e'; c.fillRect(0, 0, 512, 96);
+      c.fillStyle = '#ffd94d'; c.font = 'bold 40px sans-serif';
+      c.fillText('香港會議展覽中心', 18, 44);
+      c.fillStyle = '#9fd4ff'; c.font = '28px sans-serif';
+      var d = new Date();
+      c.fillText('HKCEC · ' + d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() +
+        ' · 貿發局展覽', 18, 82);
+    });
+    var led = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.4),
+      new THREE.MeshBasicMaterial({ map: ledTex }));
+    led.position.set(0, 12.6, 7.15); led.matrixAutoUpdate = false; g.add(led);
+    var tag = textSprite('會展中心', 1.0, 'rgba(14,58,92,0.92)', 'HKCEC · 灣仔');
+    tag.position.set(0, 22.5, 0); tag.userData.labelPriority = 1; g.add(tag);
+    g.userData.parts = P.length + G.length + bi;
+  })();
+
+  // ---------- Avatars (ANIME characters, Cheng: most important) ----------
+  // Marcus addition 17 Dec 08:47: big head, spiky fringe + side locks + ahoge,
+  // big eyes (white/iris/pupil/highlight/lash), blush, hood/scarf/belt details.
+  // GG OASA optimization (Gemini research gg-oasa-round-2026-12-17-0847):
+  // every static part merges into ONE vertex-colour mesh; only head sphere,
+  // hair sphere, 2 arm pivots (walk swing) and blob shadow stay separate.
+  // Base avatar ~20 meshes -> 6 draws. Leader props merged likewise.
   function buildAvatar(c, memberIdx) {
     var g = new THREE.Group();
     blobShadow(g, 0.62);
-    // legs + shoes
+    var P = []; // [w,h,d,color,x,y,z,rx,ry,rz]
+    function B(w,h,d,col,x,y,z,rx,ry,rz){ P.push([w,h,d,col,x,y,z,rx||0,ry||0,rz||0]); }
+    var eyeCol = c.eye || 0x2a4a8a;
+    // legs + shoes with white stripe
     [-0.2, 0.2].forEach(function (x) {
-      box(0.32, 0.8, 0.34, c.bottom, x, 0.45, 0, g);
-      box(0.36, 0.16, 0.55, 0x22262c, x, 0.08, 0.08, g);
+      B(0.32, 0.8, 0.34, c.bottom, x, 0.45, 0);
+      B(0.36, 0.16, 0.55, 0x22262c, x, 0.08, 0.08);
+      B(0.37, 0.05, 0.56, 0xf2f4f6, x, 0.17, 0.08);
     });
-    // torso: jacket with zipper + collar
-    box(0.92, 1.02, 0.5, c.top, 0, 1.36, 0, g);
-    box(0.14, 0.95, 0.04, 0xf2f4f6, 0, 1.36, 0.26, g);
-    box(0.6, 0.18, 0.54, c.top, 0, 1.9, 0, g);
-    // arms with hands (pivot at shoulder for walk swing)
+    // torso: jacket, zipper, collar/hood, belt, pocket, scarf knot
+    B(0.92, 1.02, 0.5, c.top, 0, 1.36, 0);
+    B(0.14, 0.95, 0.04, 0xf2f4f6, 0, 1.36, 0.26);
+    B(0.66, 0.2, 0.56, c.top, 0, 1.92, -0.02);
+    B(0.94, 0.12, 0.52, 0x2c2c34, 0, 0.9, 0);
+    B(0.2, 0.1, 0.03, 0xffd75e, 0, 0.9, 0.27);
+    B(0.3, 0.22, 0.03, c.accColor, -0.26, 1.12, 0.26);
+    B(0.7, 0.16, 0.54, c.accColor, 0, 1.84, 0.02); // scarf band
+    B(0.18, 0.34, 0.05, c.accColor, 0.24, 1.62, 0.27, 0, 0, 0.12); // scarf tail
+    // anime face (merged): big eyes, lashes, brows, blush, mouth
+    [-0.17, 0.17].forEach(function (x) {
+      B(0.17, 0.26, 0.04, 0xffffff, x, 2.3, 0.44);
+      B(0.12, 0.2, 0.045, eyeCol, x, 2.29, 0.455);
+      B(0.06, 0.11, 0.05, 0x14141c, x, 2.28, 0.465);
+      B(0.045, 0.045, 0.052, 0xffffff, x - 0.03, 2.36, 0.47);
+      B(0.2, 0.045, 0.05, 0x1a1a22, x, 2.45, 0.44, 0, 0, x < 0 ? -0.1 : 0.1);
+      B(0.16, 0.035, 0.04, c.hair, x, 2.56, 0.42, 0, 0, x < 0 ? 0.12 : -0.12);
+      B(0.15, 0.06, 0.03, 0xffa8b8, x * 1.9, 2.14, 0.4);
+    });
+    B(0.13, 0.04, 0.03, 0xc05a6a, 0, 2.1, 0.47);
+    // anime hair (merged spikes/locks over the hair sphere): fringe, sides, back, ahoge
+    [-0.3, -0.15, 0, 0.15, 0.3].forEach(function (x, i) {
+      B(0.17, 0.34 - (i % 2) * 0.08, 0.12, c.hair, x, 2.62, 0.38, 0.25, 0, x * 0.7);
+    });
+    [-1, 1].forEach(function (sd) {
+      B(0.16, 0.62, 0.2, c.hair, sd * 0.47, 2.28, 0.08, 0, 0, sd * 0.08); // side locks
+      B(0.14, 0.4, 0.16, c.hair, sd * 0.44, 2.62, -0.18, -0.2, 0, sd * 0.35); // back spikes
+    });
+    B(0.9, 0.55, 0.18, c.hair, 0, 2.3, -0.4); // back hair
+    B(0.06, 0.34, 0.06, c.hair, 0.08, 2.92, 0, 0, 0, -0.55); // ahoge
+    B(0.06, 0.2, 0.06, c.hair, 0.2, 3.02, 0, 0, 0, -1.15);
+    // accessories (merged boxes, no extra draws)
+    if (c.acc === 'cap') {
+      B(0.8, 0.22, 0.8, c.accColor, 0, 2.78, 0);
+      B(0.62, 0.07, 0.5, c.accColor, 0, 2.68, 0.6);
+      B(0.16, 0.1, 0.16, 0xffffff, 0, 2.92, 0);
+    }
+    if (c.acc === 'bow') {
+      B(0.34, 0.2, 0.1, c.accColor, 0.24, 2.82, 0.18, 0, 0, 0.5);
+      B(0.34, 0.2, 0.1, c.accColor, 0.56, 2.82, 0.18, 0, 0, -0.5);
+      B(0.14, 0.14, 0.12, 0xffffff, 0.4, 2.82, 0.2);
+    }
+    if (c.acc === 'phones') {
+      B(0.9, 0.1, 0.14, c.accColor, 0, 2.84, 0);
+      B(0.12, 0.3, 0.14, c.accColor, -0.46, 2.66, 0);
+      B(0.12, 0.3, 0.14, c.accColor, 0.46, 2.66, 0);
+      B(0.18, 0.46, 0.46, c.accColor, -0.52, 2.3, 0);
+      B(0.18, 0.46, 0.46, c.accColor, 0.52, 2.3, 0);
+      B(0.05, 0.3, 0.3, 0xffffff, -0.62, 2.3, 0);
+      B(0.05, 0.3, 0.3, 0xffffff, 0.62, 2.3, 0);
+    }
+    if (c.acc === 'glasses' || memberIdx === 4) {
+      var gc = c.acc === 'glasses' ? c.accColor : 0x333333;
+      [-0.17, 0.17].forEach(function (x) {
+        B(0.3, 0.045, 0.04, gc, x, 2.46, 0.48);
+        B(0.3, 0.045, 0.04, gc, x, 2.16, 0.48);
+        B(0.045, 0.34, 0.04, gc, x - 0.15, 2.31, 0.48);
+        B(0.045, 0.34, 0.04, gc, x + 0.15, 2.31, 0.48);
+      });
+      B(0.14, 0.04, 0.04, gc, 0, 2.4, 0.48);
+    }
+    if (memberIdx === 2) B(0.98, 1.75, 0.1, 0x14101f, 0, 1.12, -0.36); // Jinwoo cape
+    if (memberIdx === 5) B(0.2, 0.2, 0.05, 0xffd75e, -0.3, 1.6, 0.27, 0, 0, 0.78); // Marcus badge
+    var body = mergedBoxes(P); g.add(body);
+    // round anime head + hair cap (2 spheres, kept for silhouette)
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 12), mat(c.skin));
+    head.position.y = 2.32; head.scale.y = 0.96; g.add(head);
+    var hair = new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 10, 0, Math.PI * 2, 0, Math.PI / 1.9), mat(c.hair));
+    hair.position.y = 2.42; hair.scale.y = 0.92; g.add(hair);
+    // arms: pivot at shoulder, sleeve+cuff+hand merged = 1 mesh each
     function arm(side) {
       var pivot = new THREE.Group(); pivot.position.set(side * 0.58, 1.78, 0); g.add(pivot);
-      box(0.26, 0.78, 0.26, c.top, 0, -0.34, 0, pivot);
-      var hand = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), mat(c.skin));
-      hand.position.y = -0.8; pivot.add(hand);
+      pivot.add(mergedBoxes([
+        [0.26, 0.72, 0.26, c.top, 0, -0.32, 0],
+        [0.28, 0.14, 0.28, c.accColor, 0, -0.66, 0],
+        [0.2, 0.22, 0.2, c.skin, 0, -0.84, 0],
+      ]));
       return pivot;
     }
     var armL = arm(-1), armR = arm(1);
-    // head: face, eyes, smile, hair
-    var head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 11), mat(c.skin));
-    head.position.y = 2.28; g.add(head);
-    [-0.15, 0.15].forEach(function (x) {
-      var eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), mat(0x1a1a1a));
-      eye.position.set(x, 2.32, 0.39); g.add(eye);
-    });
-    box(0.16, 0.035, 0.03, 0xa5564a, 0, 2.13, 0.41, g);
-    var hair = new THREE.Mesh(new THREE.SphereGeometry(0.445, 14, 9, 0, Math.PI * 2, 0, Math.PI / 2.05), mat(c.hair));
-    hair.position.y = 2.34; g.add(hair);
-    box(0.86, 0.34, 0.2, c.hair, 0, 2.32, -0.34, g); // back hair
-    if (c.acc === 'cap') {
-      var capTop = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2.4), mat(c.accColor));
-      capTop.position.y = 2.42; g.add(capTop);
-      box(0.62, 0.07, 0.5, c.accColor, 0, 2.5, 0.58, g);
-    }
-    if (c.acc === 'bow') {
-      [-0.16, 0.16].forEach(function (dx) {
-        var b = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), mat(c.accColor));
-        b.position.set(0.34 + dx, 2.66, 0.1); b.scale.set(1.25, 0.75, 0.6); g.add(b);
-      });
-    }
-    if (c.acc === 'phones') {
-      var band = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.055, 6, 14, Math.PI), mat(c.accColor));
-      band.position.y = 2.32; g.add(band);
-      box(0.17, 0.44, 0.44, c.accColor, -0.45, 2.26, 0, g);
-      box(0.17, 0.44, 0.44, c.accColor, 0.45, 2.26, 0, g);
-    }
-    if (c.acc === 'glasses') {
-      [-0.17, 0.17].forEach(function (x) {
-        var lens = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.028, 6, 14), mat(c.accColor));
-        lens.position.set(x, 2.32, 0.41); g.add(lens);
-      });
-      box(0.12, 0.04, 0.04, c.accColor, 0, 2.34, 0.41, g);
-    }
-    // Leader props, matching the space members
-    if (memberIdx === 0) { // MAHORAGA: Dharma wheel above head
-      var wheel = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 8, 20),
-        new THREE.MeshBasicMaterial({ color: 0xffd75e }));
-      wheel.position.y = 3.25; wheel.name = 'wheel'; g.add(wheel);
-      for (var wi = 0; wi < 4; wi++) {
-        var spoke = box(0.07, 1.02, 0.07, 0xffd75e, 0, 3.25, 0, g,
-          new THREE.MeshBasicMaterial({ color: 0xffd75e }));
-        spoke.rotation.z = wi * Math.PI / 4;
-      }
+    // Leader props, matching the space members (merged where possible)
+    if (memberIdx === 0) { // MAHORAGA: Dharma wheel above head (rotates as one)
+      var wheel = new THREE.Group(); wheel.position.y = 3.45; g.add(wheel);
+      wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 8, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffd75e })));
+      var spokes = [];
+      for (var wi = 0; wi < 4; wi++) spokes.push([0.07, 1.02, 0.07, 0xffd75e, 0, 0, 0, 0, 0, wi * Math.PI / 4]);
+      wheel.add(mergedBoxes(spokes, new THREE.MeshBasicMaterial({ vertexColors: true })));
       g.userData.wheel = wheel;
     }
     if (memberIdx === 1) { // Jarvis: arc-reactor glow
@@ -1199,41 +1343,33 @@
         new THREE.MeshBasicMaterial({ color: 0x9fe8ff }));
       reactor.position.set(0, 1.55, 0.29); g.add(reactor);
     }
-    if (memberIdx === 2) { // Sung Jinwoo: dark cape + purple aura ring
-      box(0.95, 1.7, 0.1, 0x14101f, 0, 1.15, -0.34, g);
+    if (memberIdx === 2) { // Sung Jinwoo: purple aura ring (cape merged above)
       var aura = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.05, 6, 24),
         new THREE.MeshBasicMaterial({ color: 0x9b59ff, transparent: true, opacity: 0.8 }));
       aura.rotation.x = Math.PI / 2; aura.position.y = 0.1; g.add(aura);
       g.userData.aura = aura;
     }
-    if (memberIdx === 4) { // 諸葛亮: feather fan + round glasses
-      var fan = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.05, 10),
-        mat(0xf4ecd8));
+    if (memberIdx === 4) { // 諸葛亮: feather fan (glasses merged above)
+      var fan = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.05, 10), mat(0xf4ecd8));
       fan.scale.z = 0.22; fan.position.set(0.72, 1.15, 0.25); fan.rotation.z = -0.5; g.add(fan);
-      [-0.17, 0.17].forEach(function (x) {
-        var lens = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.025, 6, 14), mat(0x333333));
-        lens.position.set(x, 2.32, 0.41); g.add(lens);
-      });
     }
-    if (memberIdx === 5) { // Marcus: laptop with code screen + gold coordinator badge
-      var laptop = new THREE.Group(); laptop.position.set(0, 1.18, 0.52); laptop.rotation.x = -0.35; g.add(laptop);
-      box(0.78, 0.05, 0.55, 0x2a2f36, 0, 0, 0, laptop);
-      var screenM = box(0.78, 0.55, 0.04, 0x0a1420, 0, 0.28, -0.26, laptop,
-        new THREE.MeshBasicMaterial({ color: 0x0d2138 }));
-      screenM.rotation.x = 0.5;
-      for (var ci = 0; ci < 4; ci++) {
-        box(0.34 + (ci % 2) * 0.22, 0.045, 0.02, 0x37e08b, -0.08, 0.42 - ci * 0.12, -0.19 + ci * 0.045, laptop,
-          new THREE.MeshBasicMaterial({ color: ci % 2 ? 0x6fc3ff : 0x37e08b }));
-      }
-      var badge = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 5),
-        new THREE.MeshBasicMaterial({ color: 0xffd75e }));
-      badge.rotation.x = Math.PI / 2; badge.position.set(-0.28, 1.62, 0.28); g.add(badge);
+    if (memberIdx === 5) { // Marcus: laptop (1 merged mesh) + gold halo
+      var laptop = mergedBoxes([
+        [0.78, 0.05, 0.55, 0x2a2f36, 0, 0, 0],
+        [0.78, 0.55, 0.04, 0x0d2138, 0, 0.3, -0.28, 0.5, 0, 0],
+        [0.34, 0.045, 0.02, 0x37e08b, -0.1, 0.44, -0.2, 0.5, 0, 0],
+        [0.56, 0.045, 0.02, 0x6fc3ff, 0.02, 0.34, -0.24, 0.5, 0, 0],
+        [0.34, 0.045, 0.02, 0x37e08b, -0.1, 0.24, -0.28, 0.5, 0, 0],
+        [0.56, 0.045, 0.02, 0x6fc3ff, 0.02, 0.14, -0.32, 0.5, 0, 0],
+      ]);
+      laptop.position.set(0, 1.18, 0.52); laptop.rotation.x = -0.35; g.add(laptop);
       var halo = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.035, 6, 28),
         new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0.75 }));
       halo.rotation.x = Math.PI / 2; halo.position.y = 0.09; g.add(halo);
       g.userData.aura = halo;
     }
     g.userData.armL = armL; g.userData.armR = armR;
+    g.userData.animeParts = P.length;
     return g;
   }
 
@@ -3428,6 +3564,7 @@
       labelTimer = 0;
       if (cityuCluster) cityuCluster.visible = camera.position.distanceTo(cityuCluster.position) < 320; // GG OASA LOD
       if (scaffoldGroup) scaffoldGroup.visible = camera.position.distanceTo(scaffoldGroup.position) < 320;
+      if (hkcecGroup) hkcecGroup.visible = camera.position.distanceTo(hkcecGroup.position) < 320;
       var cands = [];
       for (var li = 0; li < labelSprites.length; li++) {
         var sp = labelSprites[li];
