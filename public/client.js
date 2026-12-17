@@ -346,33 +346,33 @@
       var cw = 256 / cols, ch = 512 / rows;
       for (var y = 0; y < rows; y++) for (var x = 0; x < cols; x++) {
         var lit = rnd() < litRatio;
-        g.fillStyle = lit ? (rnd() > 0.35 ? 'rgba(255,205,120,0.95)' : 'rgba(190,225,255,0.95)')
-                          : 'rgba(16,34,58,' + (0.25 + rnd() * 0.4).toFixed(2) + ')';
+        g.fillStyle = lit ? (rnd() > 0.35 ? 'rgba(255,205,120,0.45)' : 'rgba(190,225,255,0.40)')
+                          : 'rgba(16,34,58,' + (0.18 + rnd() * 0.18).toFixed(2) + ')';
         g.fillRect(x * cw + 2, y * ch + 2, cw - 4, ch - 4);
       }
       // diagonal sky reflection sheen
       var sheen = g.createLinearGradient(0, 0, 256, 512);
-      sheen.addColorStop(0, 'rgba(255,255,255,0.20)'); sheen.addColorStop(0.4, 'rgba(255,255,255,0)');
-      sheen.addColorStop(0.75, 'rgba(255,180,110,0.14)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
+      sheen.addColorStop(0, 'rgba(255,255,255,0.10)'); sheen.addColorStop(0.4, 'rgba(255,255,255,0)');
+      sheen.addColorStop(0.75, 'rgba(255,180,110,0.06)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = sheen; g.fillRect(0, 0, 256, 512);
-      g.strokeStyle = mullion || 'rgba(210,228,245,0.5)'; g.lineWidth = 2;
+      g.strokeStyle = mullion || 'rgba(130,155,175,0.55)'; g.lineWidth = 2;
       for (var mx = 0; mx <= cols; mx++) { g.beginPath(); g.moveTo(mx * cw, 0); g.lineTo(mx * cw, 512); g.stroke(); }
       for (var my = 0; my <= rows; my++) { g.beginPath(); g.moveTo(0, my * ch); g.lineTo(256, my * ch); g.stroke(); }
     });
-    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); tex.minFilter = THREE.LinearMipmapLinearFilter;
     return tex;
   }
   function glassMaterial(tex, tint) {
     var m = new THREE.MeshLambertMaterial({
       map: tex, color: tint || 0xffffff,
-      emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18,
+      emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.06,
     });
     facadeMats.push(m);
     return m;
   }
-  var skylineTexA = facadeTexture('#3a5a78', '#1c324c', 0.16, 8, 20);
-  var skylineTexB = facadeTexture('#54687e', '#2a3c4e', 0.14, 7, 18);
-  var skylineTexC = facadeTexture('#35526e', '#16283e', 0.18, 9, 24);
+  var skylineTexA = facadeTexture('#3a5a78', '#1c324c', 0.07, 8, 20);
+  var skylineTexB = facadeTexture('#54687e', '#2a3c4e', 0.06, 7, 18);
+  var skylineTexC = facadeTexture('#35526e', '#16283e', 0.08, 9, 24);
 
   // Skyline both shores (instanced, window-lit at dusk)
   function skylineRow(zBase, count, xSpan, hMin, hMax, tex, tintBase) {
@@ -1119,16 +1119,16 @@
     var g = new THREE.Group(); g.position.set(60, 0, -24); scene.add(g);
     scaffoldGroup = g;
     var core = new THREE.Mesh(new THREE.BoxGeometry(13, 30, 11),
-      glassMaterial(facadeTexture('#9db4c4', '#33506e', 0.45, 7, 16, 'rgba(230,242,252,.6)')));
+      glassMaterial(facadeTexture('#9db4c4', '#33506e', 0.12, 7, 16, 'rgba(230,242,252,.6)')));
     core.position.y = 15; core.matrixAutoUpdate = false; g.add(core);
     var netTex = canvasTex(128, 128, function (c) {
       c.clearRect(0, 0, 128, 128);
-      c.strokeStyle = 'rgba(28,110,62,0.95)'; c.lineWidth = 3;
+      c.strokeStyle = 'rgba(52,96,72,0.85)'; c.lineWidth = 3;
       for (var i = 0; i <= 128; i += 16) {
         c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 128); c.stroke();
         c.beginPath(); c.moveTo(0, i); c.lineTo(128, i); c.stroke();
       }
-      c.fillStyle = 'rgba(34,130,74,0.28)'; c.fillRect(0, 0, 128, 128);
+      c.fillStyle = 'rgba(70,110,88,0.16)'; c.fillRect(0, 0, 128, 128);
     });
     netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping; netTex.repeat.set(10, 18);
     var net = new THREE.Mesh(new THREE.BoxGeometry(15.4, 31.5, 13.4),
@@ -2350,19 +2350,19 @@
   (function bambooScaffolding() {
     var netTex = canvasTex(128, 128, function (g) {
       g.clearRect(0, 0, 128, 128);
-      g.strokeStyle = 'rgba(24,110,64,.95)'; g.lineWidth = 3;
+      g.strokeStyle = 'rgba(52,96,72,.85)'; g.lineWidth = 3;
       for (var i = 0; i <= 128; i += 16) {
         g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.stroke();
         g.beginPath(); g.moveTo(0, i); g.lineTo(128, i); g.stroke();
       }
-      g.fillStyle = 'rgba(18,84,50,.28)'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = 'rgba(70,110,88,.16)'; g.fillRect(0, 0, 128, 128);
     });
     netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
     function scaffoldBuilding(cx, cz, w, d, h, faceDir, label) {
       var g = new THREE.Group(); g.position.set(cx, 0, cz); scene.add(g);
       // building behind the scaffold (weathered facade, some lit windows)
       var body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
-        new THREE.MeshLambertMaterial({ map: facadeTexture('#8d99a4', '#5c686f', 0.3, 7, 16, 'rgba(220,228,235,.5)') }));
+        new THREE.MeshLambertMaterial({ map: facadeTexture('#8d99a4', '#5c686f', 0.10, 7, 16, 'rgba(220,228,235,.5)') }));
       body.position.y = h / 2; g.add(body);
       box(w + 0.5, 0.7, d + 0.5, 0x6d777d, 0, h + 0.3, 0, g); // parapet
       // bamboo poles: instanced thin boxes (verticals, ledgers, diagonals)
@@ -2398,7 +2398,7 @@
         var t = netTex.clone(); t.needsUpdate = true;
         t.repeat.set(Math.round(nw / 2), Math.round(nh / 2));
         var m = new THREE.Mesh(new THREE.PlaneGeometry(nw, nh),
-          new THREE.MeshLambertMaterial({ map: t, transparent: true, opacity: 0.82,
+          new THREE.MeshLambertMaterial({ map: t, transparent: true, opacity: 0.62,
             side: THREE.DoubleSide, depthWrite: false }));
         m.position.set(nx, ny, nz); m.rotation.y = ry; g.add(m);
       }
@@ -3107,10 +3107,10 @@
     beamSpots.forEach(function (bp, i) {
       var pivot = new THREE.Group(); pivot.position.set(bp[0], bp[1], bp[2]); scene.add(pivot);
       var beamMat = new THREE.MeshBasicMaterial({
-        color: bulbPalette[i % 5], transparent: true, opacity: 0.16,
+        color: bulbPalette[i % 5], transparent: true, opacity: 0.05,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-      var beam = new THREE.Mesh(new THREE.ConeGeometry(4.2, 85, 14, 1, true), beamMat);
-      beam.position.y = 42.5; pivot.add(beam);
+      var beam = new THREE.Mesh(new THREE.ConeGeometry(2.2, 70, 14, 1, true), beamMat);
+      beam.position.y = 35; pivot.add(beam);
       pivot.rotation.z = 0.5; pivot.rotation.x = -0.35;
       winterBeams.push({ pivot: pivot, material: beamMat, phase: i * 1.05 });
       var lampBall = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8),
@@ -3316,11 +3316,13 @@
       winterBulbs.forEach(function (b) {
         b.material.color.setHex(palette[(b.phase + step) % 5]);
       });
+      var hkHour = new Date(Date.now() + 8 * 3600 * 1000).getUTCHours();
+      var beamDay = (hkHour >= 7 && hkHour < 18) ? 0.22 : 1; // daytime beams near-invisible (photo defect 2)
       winterBeams.forEach(function (bm, i) {
         bm.material.color.setHex(palette[(i + step) % 5]);
         bm.pivot.rotation.z = 0.5 + Math.sin(t * 0.35 + bm.phase) * 0.38;
         bm.pivot.rotation.x = -0.35 + Math.cos(t * 0.28 + bm.phase) * 0.3;
-        bm.material.opacity = 0.13 + Math.sin(t * 1.3 + bm.phase) * 0.05;
+        bm.material.opacity = (0.10 + Math.sin(t * 1.3 + bm.phase) * 0.04) * beamDay;
       });
       if (winterStar) winterStar.rotation.y = t * 0.8;
       if (winterSantaArm) winterSantaArm.rotation.z = -2.2 + Math.sin(t * 3.2) * 0.45;
