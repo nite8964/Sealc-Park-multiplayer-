@@ -281,9 +281,16 @@
   groundPlane(340, 12, new THREE.MeshLambertMaterial({ map: paveTex }), 0, 0.01, 110);    // TST promenade
   // Road with kerbs, lane dashes, zebra crossing
   groundPlane(150, 9, mat(0x3d454f), 0, 0.02, 26);
-  box(150, 0.14, 0.5, 0xb9b2a4, 0, 0.07, 21.3); box(150, 0.14, 0.5, 0xb9b2a4, 0, 0.07, 30.7);
-  for (var rx = -72; rx <= 72; rx += 7) if (Math.abs(rx) > 5) box(3.2, 0.03, 0.34, 0xf5f2e8, rx, 0.05, 26);
-  for (var zx = -3.6; zx <= 3.6; zx += 1.2) box(0.8, 0.03, 7.6, 0xf5f2e8, zx, 0.05, 26);
+  // GG OASA optimization 17 Dec 10:27 (Gemini gg-oasa-round-2026-12-17-1027):
+  // kerbs + lane dashes + zebra were ~29 separate box meshes; merged into
+  // ONE vertex-colour mesh, same sizes/colours/positions = -28 draws, which
+  // offsets the TST cultural cluster added this round (net draws DOWN).
+  var roadParts = [
+    [150, 0.14, 0.5, 0xb9b2a4, 0, 0.07, 21.3], [150, 0.14, 0.5, 0xb9b2a4, 0, 0.07, 30.7]
+  ];
+  for (var rx = -72; rx <= 72; rx += 7) if (Math.abs(rx) > 5) roadParts.push([3.2, 0.03, 0.34, 0xf5f2e8, rx, 0.05, 26]);
+  for (var zx = -3.6; zx <= 3.6; zx += 1.2) roadParts.push([0.8, 0.03, 7.6, 0xf5f2e8, zx, 0.05, 26]);
+  var roadMarkings = mergedBoxes(roadParts); roadMarkings.matrixAutoUpdate = false; scene.add(roadMarkings);
   // Piers (Central Pier 7 south, TST north)
   function pier(z) {
     var g = new THREE.Group(); g.position.set(0, 0, z); scene.add(g);
@@ -403,9 +410,8 @@
     var rock = mat(0x4a5a52), green = mat(0x33523e);
     var base = new THREE.Mesh(new THREE.ConeGeometry(95, 62, 8), green);
     base.position.y = 26; base.scale.z = 0.55; g.add(base);
-    var ridge = box(64, 13, 16, 0, -4, 62, 0, g, rock); ridge.rotation.z = 0.06;
-    var head = box(17, 15, 15, 0, 26, 68, 0, g, rock); head.rotation.z = -0.18;
-    box(10, 9, 12, 0, 36, 60, 0, g, rock);
+    // GG OASA 10:17: ridge/head/snout merged 4 boxes -> 1 draw (-3)
+    g.add(mergedBoxes([[64,13,16,0x4a5a52,-4,62,0,0,0,0.06],[17,15,15,0x4a5a52,26,68,0,0,0,-0.18],[10,9,12,0x4a5a52,36,60,0,0,0,0]]));
     var tag = textSprite('獅子山 Lion Rock', 1.15, 'rgba(20,44,36,0.82)');
     tag.position.set(0, 86, 0); g.add(tag);
   })();
@@ -669,34 +675,40 @@
     } else if (idx === 1) { // Tower 2: HSBC Main Building 滙豐總行 — 8 masts, 5 suspension-truss levels, open plaza, escalators, lions
       body = new THREE.Mesh(new THREE.BoxGeometry(t.w - 1.6, t.h - 4.5, t.w - 1.6), glass);
       body.position.y = 4.5 + (t.h - 4.5) / 2; g.add(body); // raised: open ground plaza beneath
-      var mastMat = mat(0xd4dde4), trussMat = mat(0xb9c6d2);
+      // GG OASA optimization (Gemini gg-oasa-round-2026-12-17-1007): the
+      // 8 masts + 5 truss bands + 20 diagonals + crane + escalator + lion
+      // bodies/pedestals were ~37 separate box meshes; all merge into ONE
+      // vertex-colour mesh (same sizes/positions/colours, look unchanged).
+      // Glass body, helipad ring, lion heads and uplight stay separate.
+      var hsbcParts = [];
       [[-1, -1], [1, -1], [-1, 1], [1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (c) {
-        box(0.8, t.h + 2.2, 0.8, 0, c[0] * t.w / 2, (t.h + 2.2) / 2, c[1] * t.w / 2, g, mastMat);
+        hsbcParts.push([0.8, t.h + 2.2, 0.8, 0xd4dde4, c[0] * t.w / 2, (t.h + 2.2) / 2, c[1] * t.w / 2]);
       });
       for (var lvl = 0; lvl < 5; lvl++) { // five double-height truss bands
         var ty = 5.5 + lvl * (t.h - 6) / 4.4;
-        box(t.w + 1.2, 0.85, t.w + 1.2, 0, 0, ty, 0, g, trussMat);
+        hsbcParts.push([t.w + 1.2, 0.85, t.w + 1.2, 0xb9c6d2, 0, ty, 0]);
         [-1, 1].forEach(function (face) {
           [-1, 1].forEach(function (dir) {
-            var diag = box(0.34, 4.6, 0.34, 0, dir * t.w * 0.24, ty + 2.1, face * (t.w / 2 + 0.35), g, trussMat);
-            diag.rotation.z = dir * 0.72;
+            hsbcParts.push([0.34, 4.6, 0.34, 0xb9c6d2, dir * t.w * 0.24, ty + 2.1, face * (t.w / 2 + 0.35), 0, 0, dir * 0.72]);
           });
         });
       }
-      // roof maintenance crane rail + helipad ring (HSBC roof signature)
-      box(t.w * 0.7, 0.5, 1.1, 0x8a97a4, 0, t.h + 2.6, 0, g);
+      // roof maintenance crane rail (HSBC roof signature), merged too
+      hsbcParts.push([t.w * 0.7, 0.5, 1.1, 0x8a97a4, 0, t.h + 2.6, 0]);
       var heli = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 6, 24),
         new THREE.MeshBasicMaterial({ color: 0xffd75e }));
       heli.rotation.x = Math.PI / 2; heli.position.y = t.h + 2.35; g.add(heli);
       // escalator wedge rising into the open plaza + bronze lions at entrance
-      var esc = box(3.4, 0.5, 9.5, 0x9fb0be, 0, 2.3, t.w / 2 + 3.6, g);
-      esc.rotation.x = -0.42;
-      [-3.4, 3.4].forEach(function (lx) {
-        box(1.1, 1.5, 2.0, 0x8a6a3e, lx, 0.95, t.w / 2 + 6.4, g);
+      hsbcParts.push([3.4, 0.5, 9.5, 0x9fb0be, 0, 2.3, t.w / 2 + 3.6, -0.42, 0, 0]); // escalator wedge
+      [-3.4, 3.4].forEach(function (lx) { // bronze lions at entrance
+        hsbcParts.push([1.1, 1.5, 2.0, 0x8a6a3e, lx, 0.95, t.w / 2 + 6.4]);
         var lionHead = new THREE.Mesh(new THREE.SphereGeometry(0.62, 9, 7), mat(0x9a7a48));
         lionHead.position.set(lx, 2.0, t.w / 2 + 7.1); g.add(lionHead);
-        box(1.4, 0.35, 2.5, 0x6e5a3e, lx, 0.18, t.w / 2 + 6.4, g);
+        hsbcParts.push([1.4, 0.35, 2.5, 0x6e5a3e, lx, 0.18, t.w / 2 + 6.4]);
       });
+      var hsbcFrame = mergedBoxes(hsbcParts);
+      hsbcFrame.matrixAutoUpdate = false; g.add(hsbcFrame);
+      g.userData.hsbcMergedParts = hsbcParts.length;
       box(t.w + 0.6, 1.1, t.w + 0.6, 0, 0, 0.55, 0, g, // subtle warm uplight under trusses (no orange stripes)
         new THREE.MeshBasicMaterial({ color: 0xffc98a }));
     } else if (idx === 2) { // Tower 3: black-glass silver-fin landmark (240 m identity from the space)
@@ -1296,6 +1308,211 @@
     var tag = textSprite('立法會會議廳', 0.9, 'rgba(90,60,10,0.92)', 'LegCo Chamber · 90席');
     tag.position.set(0, 9.6, 0); tag.userData.labelPriority = 1; g.add(tag);
     g.userData.seatCount = si;
+  })();
+
+  // ---------- 中環雙塔 Two IFC + 怡和大廈 Jardine House (17 Dec 10:07 round) ----------
+  // Marcus addition: Central skyline pair completing the four-tower set
+  // (BOC Tower 1 + HSBC Tower 2 + Cheung Kong Tower 4 already in park).
+  // Two IFC: tapered square shaft, stepped crown shards, harbour podium.
+  // Jardine House: aluminium slab with its famous round porthole windows.
+  // GG OASA optimization (Gemini gg-oasa-round-2026-12-17-1007): IFC glass
+  // shaft 1 + merged solid 1 + label 1; Jardine merged slab 1 + portholes
+  // ONE InstancedMesh (936 round windows = 1 draw) + label 1. Pair = 6
+  // draws, culled beyond 320; HSBC merge above saves ~37, net draws DOWN.
+  // Footprints x 63..77, z -15..19: road (z 21.5..30.5), tram (z 33.6) and
+  // tunnel gantries stay clear; solids added to clampPos below.
+  var centralGroup = null;
+  (function buildCentralPair() {
+    var g = new THREE.Group(); scene.add(g); centralGroup = g;
+    // --- Two IFC 國際金融中心二期 at (70,-8), tallest in park (h 58) ---
+    var ifc = new THREE.Group(); ifc.position.set(70, 0, -8); g.add(ifc);
+    var ifcTex = facadeTexture('#8fb8d8', '#3a5a7c', 0.42, 10, 34, 'rgba(235,244,252,.7)');
+    var shaft = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 6.4, 52, 4, 1), glassMaterial(ifcTex));
+    shaft.rotation.y = Math.PI / 4; shaft.position.y = 27; shaft.matrixAutoUpdate = false;
+    shaft.updateMatrix(); ifc.add(shaft);
+    var P = [];
+    function B(w,h,d,c,x,y,z,rx,ry,rz){ P.push([w,h,d,c,x,y,z,rx||0,ry||0,rz||0]); }
+    B(15, 1.0, 15, 0xb9ac94, 0, 0.5, 0);                       // harbour podium
+    B(13, 2.2, 13, 0x8fa8bc, 0, 2.0, 0);                       // mall podium block
+    for (var mx = -4.5; mx <= 4.5; mx += 1.5) {                // vertical fins, harbour face
+      B(0.28, 50, 0.28, 0xdcecf8, mx * 0.92, 27, 4.55 - Math.abs(mx) * 0.06);
+      B(0.28, 50, 0.28, 0xc8d8e8, mx * 0.92, 27, -4.55 + Math.abs(mx) * 0.06);
+    }
+    // stepped crown: three shrinking shards + notch (IFC signature)
+    B(7.6, 2.6, 7.6, 0xa8c4dc, 0, 54.2, 0);
+    B(5.6, 2.4, 5.6, 0xbcd2e6, 0.7, 56.6, 0);
+    B(3.4, 2.2, 3.4, 0xd6e6f2, 1.3, 58.8, 0);
+    B(0.35, 4.5, 0.35, 0xf2f8ff, 1.3, 62, 0);                  // crown mast
+    B(6.5, 1.0, 0.3, 0x0e3a5c, 0, 4.6, 6.65);                  // entrance sign band
+    B(10, 0.6, 3, 0xd8cdb2, 0, 0.3, 8.2);                      // entrance steps
+    var ifcSolid = mergedBoxes(P); ifcSolid.matrixAutoUpdate = false; ifc.add(ifcSolid);
+    var ifcTag = textSprite('國際金融中心', 1.0, 'rgba(14,58,92,0.92)', 'Two IFC · 415m');
+    ifcTag.position.set(0, 66, 0); ifcTag.userData.labelPriority = 1; ifc.add(ifcTag);
+    // --- Jardine House 怡和大廈 at (70,13), round porthole windows ---
+    var jar = new THREE.Group(); jar.position.set(70, 0, 13); g.add(jar);
+    var J = [];
+    function JB(w,h,d,c,x,y,z){ J.push([w,h,d,c,x,y,z,0,0,0]); }
+    JB(13, 0.8, 13, 0xb9ac94, 0, 0.4, 0);                      // podium slab
+    JB(11, 34, 11, 0xc9d2d8, 0, 17.8, 0);                      // aluminium slab
+    for (var fy2 = 0; fy2 < 26; fy2++)                         // floor bands between portholes
+      JB(11.15, 0.16, 11.15, 0xaebac2, 0, 2.6 + fy2 * 1.24, 0);
+    JB(11.6, 1.1, 11.6, 0x8a97a4, 0, 35.3, 0);                 // roof parapet
+    JB(5.5, 0.9, 0.3, 0x14532d, 0, 3.2, 5.65);                 // entrance sign band
+    var jarSolid = mergedBoxes(J); jarSolid.matrixAutoUpdate = false; jar.add(jarSolid);
+    // Portholes: 26 rows x 9 cols x 4 faces = 936 instances, ONE draw
+    var portGeo = new THREE.CircleGeometry(0.34, 12);
+    var ports = new THREE.InstancedMesh(portGeo,
+      new THREE.MeshBasicMaterial({ color: 0x1d3a52 }), 936);
+    var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(),
+        e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1);
+    var pi2 = 0;
+    for (var face = 0; face < 4; face++) {
+      var ry = face * Math.PI / 2;
+      e.set(0, ry, 0); q.setFromEuler(e);
+      for (var row = 0; row < 26; row++)
+        for (var colI = 0; colI < 9; colI++) {
+          var off = -4.4 + colI * 1.1, py = 3.2 + row * 1.24;
+          if (face === 0) v.set(off, py, 5.56);
+          else if (face === 1) v.set(5.56, py, -off);
+          else if (face === 2) v.set(-off, py, -5.56);
+          else v.set(-5.56, py, off);
+          m4.compose(v, q, sc); ports.setMatrixAt(pi2++, m4);
+        }
+    }
+    ports.count = pi2; ports.matrixAutoUpdate = false; jar.add(ports);
+    var jarTag = textSprite('怡和大廈', 0.9, 'rgba(20,83,45,0.92)', 'Jardine House · 圓窗');
+    jarTag.position.set(0, 39.5, 0); jarTag.userData.labelPriority = 1; jar.add(jarTag);
+    g.userData.portholeCount = pi2;
+  })();
+
+
+  // ---------- 山頂纜車 + 凌霄閣 Peak Tram & Peak Tower (17 Dec 10:17 round) ----------
+  // Marcus addition: wok-shaped Peak Tower on The Peak (south-west hill),
+  // inclined tram track with two burgundy counterbalanced cars + stations.
+  // GG OASA optimization (Gemini gg-oasa-round-2026-12-17-1017): whole
+  // group = merged solid 1 + wok glass 1 + merged tram cars 1 + label 1
+  // = 4 draws, LOD culled beyond 340; Lion Rock merge above saves 3, net +1.
+  // Footprint x -104..-78, z -46..-18: outside walk/drive clamp (x>=-80 for
+  // z<-34), so no road/route clipping by construction.
+  var peakGroup = null;
+  (function buildPeakTram() {
+    var g = new THREE.Group(); scene.add(g); peakGroup = g;
+    var P = [];
+    function B(w,h,d,c,x,y,z,rz){ P.push([w,h,d,c,x,y,z,0,0,rz||0]); }
+    // Peak Tower at (-96,-40): stem, wok rim supports, viewing deck, mast
+    B(7,14,7,0x8a7a68,-96,24,-40); B(10,2,10,0x6e5f4e,-96,31.5,-40);
+    B(16,1.2,12,0x3a4a56,-96,38.6,-40); B(14,0.8,10,0xd8cdb2,-96,39.6,-40);
+    B(0.4,5,0.4,0xf2f8ff,-96,42.5,-40);
+    B(12,3,9,0x7a6a58,-96,15.5,-40); // base podium / upper terminus
+    // Tram track: inclined strip from (-90,16,-36) down to (-79,2,-20)
+    var ang = Math.atan2(14, 19.6);
+    B(24,0.5,2.6,0x4a4a4a,-84.5,9,-28,0); // track bed (rotated below via rz on x-axis approx)
+    P[P.length-1][7] = 0; P[P.length-1][9] = ang; P[P.length-1][8] = -0.65;
+    for (var i=0;i<12;i++){ var f=i/11; B(0.5,0.35,3.0,0x6e5a44,-90+f*11,16-f*14+0.3,-36+f*16); }
+    // Lower terminus canopy at (-78,-19), upper canopy
+    B(6,0.6,5,0x5a1f24,-78,5.2,-19); B(0.5,5,0.5,0x8a7a68,-80,2.5,-21); B(0.5,5,0.5,0x8a7a68,-76,2.5,-17);
+    B(7,0.6,5,0x5a1f24,-90,19.5,-36);
+    var solid = mergedBoxes(P); solid.matrixAutoUpdate=false; g.add(solid);
+    // Wok: wide tapered glass bowl (signature profile)
+    var wokTex = facadeTexture('#9fc8dc','#3a5a7c',0.5,12,3,'rgba(235,244,252,.7)');
+    var wok = new THREE.Mesh(new THREE.CylinderGeometry(9.5,4.2,6,18,1), glassMaterial(wokTex));
+    wok.position.set(-96,35.2,-40); wok.matrixAutoUpdate=false; wok.updateMatrix(); g.add(wok);
+    // Two burgundy tram cars merged into ONE draw (counterbalanced pair)
+    var C=[];
+    function car(x,y,z){ C.push([4.6,2.2,2.4,0x6e1420,x,y,z,0,-0.65,0.62]);
+      C.push([4.2,1.1,2.5,0xf2e8d8,x,y+1.5,z,0,-0.65,0.62]);
+      C.push([4.8,0.4,2.6,0x2a2a2a,x,y+2.25,z,0,-0.65,0.62]); }
+    car(-87.5,13.2,-32.5); car(-81.5,5.4,-23.5);
+    var cars = mergedBoxes(C); cars.matrixAutoUpdate=false; g.add(cars);
+    var tag = textSprite('凌霄閣 · 山頂纜車', 0.95, 'rgba(90,31,36,0.92)', 'Peak Tower · Peak Tram');
+    tag.position.set(-96,47,-40); tag.userData.labelPriority=1; g.add(tag);
+  })();
+
+  // ---------- 尖沙咀海濱文化群 TST Cultural Cluster (17 Dec 10:27 round) ----------
+  // Marcus addition east of Clock Tower / Star Ferry pier, as in reality:
+  // Hong Kong Cultural Centre (opened 1989, pinkish tiles, signature roof
+  // sloping down toward the harbour), Hong Kong Space Museum (white
+  // egg-shaped dome), Hong Kong Museum of Art (harbourfront block).
+  // GG OASA optimization (Gemini gg-oasa-round-2026-12-17-1027): whole
+  // cluster = merged solid 1 + egg dome 1 + merged glass 1 + label 1
+  // = 4 draws, LOD culled beyond 340; road-markings merge above saves ~28,
+  // net scene draws DOWN ~24. Footprint x 16..70, z 117..132: behind the
+  // TST promenade (z 104..116) so promenade/pier routes stay clear;
+  // footprints added to clampPos solids below.
+  var tstCultureGroup = null;
+  (function buildTstCulture() {
+    var g = new THREE.Group(); scene.add(g); tstCultureGroup = g;
+    var P = [];
+    function B(w,h,d,c,x,y,z,rx){ P.push([w,h,d,c,x,y,z,rx||0,0,0]); }
+    // Cultural Centre (30,124): pink-tile block, foyer steps, sloping roof
+    B(26,9,14,0xc9a08e,30,4.5,124); B(26,1.2,15,0xb58a76,30,0.6,124);
+    B(24,0.5,3,0xd8c8b8,30,0.25,115.8); // harbour steps (promenade edge)
+    B(28,0.9,19,0xa87a68,30,11.4,124,-0.32); // roof sloping down to harbour (-z edge low)
+    B(28,0.5,2.2,0x8a5f4e,30,8.35,115.6); // low roof lip over foyer
+    for (var i=0;i<7;i++) B(0.7,7.5,0.7,0xe2d2c2,19+i*3.7,3.75,116.55); // foyer columns
+    B(10,3,10,0xbb927e,21,10.2,127); // fly tower block behind roof
+    // Space Museum (48,124): plinth + annex blocks (egg dome separate below)
+    B(13,2.2,13,0xd9d4c8,48,1.1,124); B(9,4.5,9,0xe6e1d4,48,4.4,126);
+    B(4,3,6,0xcfc8b8,41.5,1.5,120);
+    // Museum of Art (62,124): stepped harbourfront block + podium
+    B(15,11,13,0xb9b2a4,62,5.5,124); B(15,1,14,0x9a9284,62,0.5,124);
+    B(11,3.5,10,0xcac2b2,62,12.7,125); B(16,0.6,14,0x8a8478,62,11.2,124);
+    var solid = mergedBoxes(P); solid.matrixAutoUpdate=false; g.add(solid);
+    // Space Museum egg: scaled sphere, white shell (signature silhouette)
+    var egg = new THREE.Mesh(new THREE.SphereGeometry(6.2, 20, 14),
+      mat(0xf2eee4));
+    egg.position.set(48, 7.2, 122); egg.scale.set(1, 0.88, 1);
+    egg.matrixAutoUpdate=false; egg.updateMatrix(); g.add(egg);
+    // Merged glass: CC foyer glazing + HKMoA harbour band, one draw
+    // (vertex-colour basic material: mergedBoxes geometry has no UVs)
+    var G = [[24,6.5,0.4,0x7fb2c9,30,3.6,117.05],[13,4,0.4,0x6f9fbc,62,8.6,117.45]];
+    var glass = mergedBoxes(G, new THREE.MeshBasicMaterial({ vertexColors: true }));
+    glass.matrixAutoUpdate=false; g.add(glass);
+    var tag = textSprite('文化中心 · 太空館', 0.95, 'rgba(122,74,52,0.92)', 'Cultural Centre · Space Museum');
+    tag.position.set(42, 19, 124); tag.userData.labelPriority=1; g.add(tag);
+  })();
+
+
+  // ---------- 西九文化區 West Kowloon Cultural District (17 Dec 10:47) ----------
+  // Marcus addition west of Clock Tower, as in reality: M+ (opened 2021,
+  // inverted-T: horizontal podium + vertical tower slab, LED facade to the
+  // harbour), Hong Kong Palace Museum (opened 2022, trapezoidal stacked
+  // volumes, bronze tones), Xiqu Centre (opened 2019, curved metallic fin
+  // facade with moon-gate opening). GG OASA optimization (Gemini
+  // gg-oasa-round-2026-12-17-1047): cluster = merged solid 1 + merged
+  // glass/LED 1 + merged fins 1 + label 1 = 4 draws, LOD culled >340;
+  // junk-boat static merge below saves ~9, net draws DOWN. Footprint
+  // x -70..-26, z 118..135 behind promenade; solids in clampPos below.
+  var wkcdGroup = null;
+  (function buildWkcd() {
+    var g = new THREE.Group(); scene.add(g); wkcdGroup = g;
+    var P = [];
+    function B(w,h,d,c,x,y,z,rx,ry){ P.push([w,h,d,c,x,y,z,rx||0,ry||0,0]); }
+    // M+ (-58,127): podium slab + tower slab (inverted T), dark ceramic
+    B(20,5,13,0x3c4148,-58,2.5,127); B(20,0.8,14,0x2e3238,-58,5.4,127);
+    B(7,26,4.5,0x454b54,-58,18,129.5); B(7.6,0.8,5,0x2e3238,-58,31.4,129.5);
+    for (var i=0;i<6;i++) B(20,0.35,0.3,0x565e68,-58,0.9+i*0.85,120.35); // podium fins
+    // Palace Museum (-42,127): trapezoidal stacked volumes, bronze/gold
+    B(14,4,12,0x8a6a42,-42,2,127); B(12,4,10.5,0x9a7848,-42,6,127);
+    B(10,4,9,0xaa8652,-42,10,127); B(15,0.7,13,0x6e5434,-42,0.35,127);
+    B(10.6,0.6,9.6,0x7a5e3a,-42,12.3,127);
+    for (var j=0;j<5;j++) B(0.5,11,0.5,0xc9a45c,-47.5+j*2.75,6,121.2); // gold fins
+    // Xiqu Centre (-29,125): curved block (angled slabs) + moon gate ring
+    B(11,8,10,0x9aa0a4,-29,4,125,0,0.12); B(11.6,0.7,10.6,0x7c8288,-29,8.35,125,0,0.12);
+    B(3.2,3.2,0.5,0x565c62,-29,3.4,119.9); // moon-gate recess (dark)
+    var solid = mergedBoxes(P); solid.matrixAutoUpdate=false; g.add(solid);
+    // Merged glass/LED: M+ harbour LED face (offline pattern, NOT live feed)
+    // + podium glazing + Palace atrium band + Xiqu gate glow = 1 draw
+    var G = [[6.4,24,0.35,0x7fd4e8,-58,18,127.1],[18,3.4,0.35,0x6f9fbc,-58,2.4,120.45],
+             [11,2.6,0.35,0xd8b878,-42,9.8,122.4],[2.4,2.4,0.3,0xffe2ae,-29,3.4,119.6]];
+    var glass = mergedBoxes(G, new THREE.MeshBasicMaterial({ vertexColors: true }));
+    glass.matrixAutoUpdate=false; g.add(glass);
+    // Xiqu metallic fins: angled thin boxes merged = 1 draw
+    var F = [];
+    for (var k=0;k<9;k++) F.push([0.28,7.6,0.28,0xc8ccd0,-33.6+k*1.15,3.9,119.95,0,0,0.18]);
+    var fins = mergedBoxes(F); fins.matrixAutoUpdate=false; g.add(fins);
+    var tag = textSprite('西九文化區 · M+', 0.95, 'rgba(44,52,64,0.92)', 'West Kowloon · Palace Museum · Xiqu');
+    tag.position.set(-44, 36, 127); tag.userData.labelPriority=1; g.add(tag);
   })();
 
   // ---------- Avatars (ANIME characters, Cheng: most important) ----------
@@ -2074,8 +2291,8 @@
   (function harbourLife() {
     var junk = new THREE.Group(); junk.position.set(-34, 0, 88); junk.rotation.y = 0.7;
     scene.add(junk); junkBoat = junk;
-    box(3.6, 1.1, 11, 0x5d3a22, 0, 0.55, 0, junk);
-    box(3.0, 1.1, 4.2, 0x7a4a2a, 0, 1.55, -2.6, junk);
+    // GG OASA 10:47: junk static boxes merged (hull/cabin/battens 10 -> 1)
+    var junkParts = [[3.6,1.1,11,0x5d3a22,0,0.55,0,0,0,0],[3.0,1.1,4.2,0x7a4a2a,0,1.55,-2.6,0,0,0]];
     [-1.6, 2.2].forEach(function (mz, mi) {
       var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 8.5, 6), mat(0x4a3421));
       mast.position.set(0, 5.2, mz); junk.add(mast);
@@ -2084,9 +2301,10 @@
       sail.position.set(0.15, 5.6, mz + 1.15); sail.rotation.y = Math.PI / 2; sail.rotation.z = 0.5;
       sail.scale.set(1, 1.25, 1); junk.add(sail);
       for (var bat = 0; bat < 4; bat++) {
-        var batten = box(0.05, 0.07, 4.4 - bat * 0.8, 0x3a2818, 0.18, 3.6 + bat * 1.35, mz + 1.15, junk);
+        junkParts.push([0.05, 0.07, 4.4 - bat * 0.8, 0x3a2818, 0.18, 3.6 + bat * 1.35, mz + 1.15, 0, 0, 0]);
       }
     });
+    junk.add(mergedBoxes(junkParts));
     var junkTag = textSprite('紅帆船', 0.8, 'rgba(120,20,30,0.88)');
     junkTag.position.set(0, 10.6, 0); junk.add(junkTag);
     for (var bi = 0; bi < 6; bi++) {
@@ -3449,6 +3667,14 @@
   // are solid while every road corridor stays clear (route-tested in node).
   var TOWER_SOLIDS = TOWERS.map(function (t) { return { x: t.x, z: t.z, r: t.w * 0.66 }; });
   TOWER_SOLIDS.push({ x: 0, z: -7, r: 9 }); // Main Tower drum
+  TOWER_SOLIDS.push({ x: 70, z: -8, r: 8 }); // Two IFC footprint (road z>=21.5 stays clear)
+  TOWER_SOLIDS.push({ x: 70, z: 13, r: 7 }); // Jardine House footprint
+  TOWER_SOLIDS.push({ x: 30, z: 124, r: 11 }); // Cultural Centre (promenade z<=116 clear)
+  TOWER_SOLIDS.push({ x: 48, z: 124, r: 7 }); // Space Museum egg
+  TOWER_SOLIDS.push({ x: 62, z: 124, r: 8 }); // Museum of Art
+  TOWER_SOLIDS.push({ x: -58, z: 127, r: 9 }); // M+ (promenade z<=116 clear)
+  TOWER_SOLIDS.push({ x: -42, z: 127, r: 8 }); // Palace Museum
+  TOWER_SOLIDS.push({ x: -29, z: 125, r: 6 }); // Xiqu Centre
   function clampPos(p) {
     var westLimit = (p.z > -34 && p.z < 22) ? -128 : -80;
     p.x = Math.max(westLimit, Math.min(80, p.x));
@@ -3635,6 +3861,10 @@
       if (scaffoldGroup) scaffoldGroup.visible = camera.position.distanceTo(scaffoldGroup.position) < 320;
       if (hkcecGroup) hkcecGroup.visible = camera.position.distanceTo(hkcecGroup.position) < 320;
       if (chamberGroup) chamberGroup.visible = camera.position.distanceTo(chamberGroup.position) < 320;
+      if (centralGroup) { var cdx = camera.position.x - 70, cdz = camera.position.z - 2; centralGroup.visible = (cdx * cdx + cdz * cdz) < 115600; } // GG OASA LOD, no alloc
+      if (peakGroup) { var pdx = camera.position.x + 88, pdz = camera.position.z + 30; peakGroup.visible = (pdx * pdx + pdz * pdz) < 115600; } // GG OASA LOD 10:17
+      if (tstCultureGroup) { var tdx = camera.position.x - 42, tdz = camera.position.z - 124; tstCultureGroup.visible = (tdx * tdx + tdz * tdz) < 115600; } // GG OASA LOD 10:27, no alloc
+      if (wkcdGroup) { var wdx = camera.position.x + 44, wdz = camera.position.z - 127; wkcdGroup.visible = (wdx * wdx + wdz * wdz) < 115600; } // GG OASA LOD 10:47, no alloc
       var cands = [];
       for (var li = 0; li < labelSprites.length; li++) {
         var sp = labelSprites[li];
