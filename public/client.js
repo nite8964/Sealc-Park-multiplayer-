@@ -224,7 +224,7 @@
   // Name / function tag sprite (frosted pill, like the space HUD)
   var labelSprites = []; // declutter registry (repair round 16 Dec: labels overlapped)
   function textSprite(text, scale, bg, sub) {
-    var cv = document.createElement('canvas'); cv.width = 384; cv.height = sub ? 112 : 80;
+    var cv = document.createElement('canvas'); cv.width = 768; cv.height = sub ? 224 : 160; g.scale(2,2);
     var g = cv.getContext('2d');
     g.fillStyle = bg || 'rgba(8,24,44,0.80)';
     g.beginPath(); g.roundRect(8, 8, 368, cv.height - 16, 26); g.fill();
@@ -238,7 +238,7 @@
       g.fillText(sub, 192, 94, 350);
     }
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false,
+      map: (function(){var tx=new THREE.CanvasTexture(cv);tx.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return tx;})(), transparent: true, depthTest: false,
     }));
     sp.renderOrder = 10;
     sp.scale.set(5.6 * (scale || 1), (sub ? 1.64 : 1.17) * (scale || 1), 1);
@@ -365,14 +365,14 @@
   function glassMaterial(tex, tint) {
     var m = new THREE.MeshLambertMaterial({
       map: tex, color: tint || 0xffffff,
-      emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.34,
+      emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18,
     });
     facadeMats.push(m);
     return m;
   }
-  var skylineTexA = facadeTexture('#33506e', '#16283e', 0.42, 8, 20);
-  var skylineTexB = facadeTexture('#4a5a70', '#22303f', 0.36, 7, 18);
-  var skylineTexC = facadeTexture('#2c4258', '#101e2e', 0.5, 9, 24);
+  var skylineTexA = facadeTexture('#3a5a78', '#1c324c', 0.16, 8, 20);
+  var skylineTexB = facadeTexture('#54687e', '#2a3c4e', 0.14, 7, 18);
+  var skylineTexC = facadeTexture('#35526e', '#16283e', 0.18, 9, 24);
 
   // Skyline both shores (instanced, window-lit at dusk)
   function skylineRow(zBase, count, xSpan, hMin, hMax, tex, tintBase) {
@@ -2145,7 +2145,19 @@
       var mbSign = tcSign(2.2, 0.7, '#0a7a4a', '#ffffff', ['專線小巴', 'PUBLIC LIGHT BUS']);
       mbSign.position.set(0, 2.05, 1.18); g.add(mbSign);
     }
-    if (kind === 'bus') { // double-decker: staircase window, fleet stripe, upper-deck front window
+    if (kind === 'bus') { // Enviro500: window pillars both decks, doors, skirt, dest box (merged=1 draw)
+      var bp=[];
+      for(var px=-L/2+0.8;px<L/2-0.4;px+=1.15){[-1.16,1.16].forEach(function(z){bp.push([0.14,1.05,0.05,color,px,1.55,z]);bp.push([0.14,1.05,0.05,color,px,3.35,z]);});}
+      bp.push([L*0.99,0.55,2.32,0x22262c,0,0.42,0]);            // black skirt
+      bp.push([1.25,2.15,0.07,0x141c28,L/2-1.0,1.45,1.17]);     // front entrance door (glass)
+      bp.push([0.06,2.15,0.09,0xf2f4f6,L/2-1.0,1.45,1.18]);    // door centre split
+      bp.push([1.15,2.15,0.07,0x141c28,-L/2+1.6,1.45,1.17]);    // exit door
+      bp.push([0.07,0.95,2.0,0x10161e,L/2+0.02,3.5,0]);         // upper front dest/window band
+      bp.push([0.07,0.8,2.05,0x1a2c42,L/2+0.02,1.95,0]);        // windscreen
+      g.add(mergedBoxes(bp));
+      var destB=tcSign(2.4,0.62,'#10161e','#ffb400',['15 中環碼頭 Central Pier']);
+      destB.position.set(L/2+0.09,2.75,0); destB.rotation.y=Math.PI/2; g.add(destB);
+      // double-decker: staircase window, fleet stripe, upper-deck front window
       box(1.5, 2.9, 0.06, 0x1a2c42, L / 2 - 1.15, 2.35, 1.16, g,
         new THREE.MeshLambertMaterial({ color: 0x1a2c42, emissive: 0x9fd0f2, emissiveIntensity: 0.35 }));
       [-1.17, 1.17].forEach(function (z) { box(L * 0.97, 0.3, 0.04, 0x14509e, 0, 0.78, z, g); });
@@ -2161,7 +2173,8 @@
     }
     g.position.set(x0, 0, laneZ);
     g.rotation.y = dir > 0 ? 0 : Math.PI;
-    trafficVehicles.push({ group: g, dir: dir, speed: speed, wheels: wheels, x: x0 });
+    var idm = kind==='bus'?{a:0.8,b:1.5,T:1.6}:{a:2.2,b:2.5,T:1.0};
+    trafficVehicles.push({ group:g, dir:dir, speed:speed, wheels:wheels, x:x0, kind:kind, L:L, laneZ:laneZ, v:speed*0.55, v0:speed, a:idm.a, b:idm.b, T:idm.T });
   }
   trafficVehicle('taxi', 0xd8261c, 28.2, 1, -60, 11);
   trafficVehicle('taxi', 0xd8261c, 23.8, -1, 30, 10);
@@ -2274,9 +2287,9 @@
         speed: 1.1 + rnd() * 1.3,
         phase: rnd() * 6.28,
         scale: 0.92 + rnd() * 0.16,
-        still: i % 9 === 0, // some stand admiring harbour / taking photos
+        still: i % 9 === 0, cross: i >= 32, crossX: (i%2?34:0)+(rnd()-0.5)*3, side: i%2?1:-1, wait: rnd()*4,
       };
-      if (w.still) { w.z = 42.6; w.dir = 0; }
+      if (w.still) { w.z = 42.6; w.dir = 0; } if (w.cross) { w.x=w.crossX; w.z=w.side>0?32.6:19.4; w.dir=0; w.still=false; }
       crowdWalkers.push(w);
       col.setHex(tops[i % tops.length]); crowdParts[0].inst.setColorAt(i, col);
       col.setHex(skins[i % skins.length]); crowdParts[1].inst.setColorAt(i, col);
@@ -3170,13 +3183,48 @@
   })();
 
   function updateRealism(dt, t) {
-    // traffic flow (wrap around), wheels spin
+    // SimCity traffic (Gemini gg-oasa-traffic-repair): IDM car-following,
+    // HK 35.5s signal, stop lines, queue gaps, clear-gap wrap. No clipping.
+    var sigT = t % 35.5;
+    var sigPhase = sigT < 14 ? 'green' : sigT < 17 ? 'amber' : sigT < 33.5 ? 'red' : 'redamber';
+    function sigFor(sx){ var tt=(t+(sx===0?0:17.75))%35.5; return {t:tt,phase:tt<14?'green':tt<17?'amber':tt<33.5?'red':'redamber'}; } // junction offset = green wave, not all-red gridlock
+    window.__SEALC_SIGFOR__ = sigFor;
+    window.__SEALC_TRAFFIC__ = { phase: sigPhase, t: sigT };
+    var stopXs = [-34, 0, 34];
     trafficVehicles.forEach(function (v) {
-      v.x += v.dir * v.speed * dt;
-      if (v.x > 92) v.x = -92;
-      if (v.x < -92) v.x = 92;
+      var leadGap = 1e9, leadV = 0;
+      trafficVehicles.forEach(function (o) {
+        if (o === v || o.laneZ !== v.laneZ) return;
+        var d = (o.x - v.x) * v.dir; if (d < -90) d += 184; if (d > 90) d -= 184;
+        var gap = d - (o.L + v.L) / 2;
+        if (d > 0 && gap < leadGap) { leadGap = gap; leadV = o.v; }
+      });
+      var sStar = 2.5 + Math.max(0, v.v * v.T + v.v * (v.v - leadV) / (2 * Math.sqrt(v.a * v.b)));
+      if (v.v > 0.1) sStar = Math.max(sStar, 4.0);
+      var acc = v.a * (1 - Math.pow(v.v / v.v0, 4) - Math.pow(sStar / Math.max(leadGap, 0.1), 2));
+      stopXs.forEach(function (sx) {
+        var sg = sigFor(sx); if (sg.phase === 'green') return;
+        var line = sx - v.dir * 5.2; // stop line before zebra
+        var dist = (line - v.x) * v.dir - v.L / 2;
+        if (sg.phase === 'amber' && dist < v.v * 1.4 + 3) return; // too close to stop safely: proceed
+        if (dist > -0.5 && dist < 34) {
+          var aStop = v.a * (1 - Math.pow(v.v / v.v0, 4) - Math.pow(2.5 / Math.max(dist, 0.1), 2));
+          acc = Math.min(acc, aStop);
+        }
+      });
+      v.v = Math.max(0, Math.min(v.v0, v.v + acc * dt));
+      if (leadGap < 2.5) v.v = Math.min(v.v, leadV); // hard no-overlap guard
+      v.x += v.dir * v.v * dt;
+      if (v.x > 92 || v.x < -92) { // respawn only into clear gap, else hold at edge
+        var spawn = v.dir > 0 ? -92 : 92, clear = true;
+        trafficVehicles.forEach(function (o) {
+          if (o !== v && o.laneZ === v.laneZ && Math.abs(o.x - spawn) < (o.L + v.L) / 2 + 6) clear = false;
+        });
+        if (clear) { v.x = spawn; v.v = v.v0 * 0.5; } else { v.x = v.dir > 0 ? 92 : -92; v.v = 0; }
+      }
       v.group.position.x = v.x;
-      v.wheels.forEach(function (w) { w.rotation.y += v.dir * v.speed * dt / 0.46; });
+      v.group.rotation.y = v.dir > 0 ? 0 : Math.PI;
+      v.wheels.forEach(function (w) { w.rotation.y += v.v * dt / 0.46; });
     });
     // tram shuttles end to end, dwells 3s at each island stop with a ding-ding
     if (tramGroup) {
@@ -3287,14 +3335,17 @@
         pos.needsUpdate = true;
       }
     }
-    // traffic light cycle: green 9s, amber 1.6s, red 9s
-    var cyc = t % 19.6;
-    var phase = cyc < 9 ? 'green' : cyc < 10.6 ? 'amber' : 'red';
-    trafficLights.forEach(function (tl) {
+    // HK signal 35.5s: G14 A3 R16.5 R+A2; ped green man steady10+flash5(2Hz) in vehicle red
+    trafficLights.forEach(function (tl, tli) {
+      var sg2 = sigFor(tli < 2 ? 0 : 34);
+      var phase = sg2.phase === 'redamber' ? 'red' : sg2.phase;
+      var pedGreen = sg2.t >= 17 && sg2.t < 27;
+      var pedFlash = sg2.t >= 27 && sg2.t < 32 && (t * 2 % 1) < 0.5;
       ['red', 'amber', 'green'].forEach(function (k) {
-        tl.lamps[k].mesh.material.color.setHex(k === phase ? tl.lamps[k].on : 0x222222);
+        var on = k === phase || (sg2.phase === 'redamber' && k === 'amber');
+        tl.lamps[k].mesh.material.color.setHex(on ? tl.lamps[k].on : 0x222222);
       });
-      tl.ped.material.color.setHex(phase === 'red' ? 0x22dd66 : 0xff2a1e);
+      tl.ped.material.color.setHex((pedGreen || pedFlash) ? 0x22dd66 : 0xff2a1e);
     });
     // crowd stroll + bob (instanced matrices)
     if (crowdParts) {
@@ -3304,15 +3355,30 @@
       var v3 = updateRealism._v || (updateRealism._v = new THREE.Vector3());
       var s3 = updateRealism._s || (updateRealism._s = new THREE.Vector3());
       crowdWalkers.forEach(function (w, i) {
-        if (!w.still) {
-          w.x += w.dir * w.speed * dt;
+        var vx = 0, vz = 0;
+        if (w.cross) {
+          var cycT = (t + (Math.abs(w.crossX) > 17 ? 17.75 : 0)) % 35.5; var canCross = cycT >= 17 && cycT < 27;
+          var onRoad = w.z > 20.5 && w.z < 31.5;
+          if (canCross || onRoad) { vz = -w.side * (onRoad && cycT >= 27 ? 1.9 : w.speed * 1.15); }
+          w.z += vz * dt;
+          if (w.z < 19.2) { w.z = 19.2; w.side = -1; }
+          if (w.z > 32.8) { w.z = 32.8; w.side = 1; }
+          if (vz !== 0) w.phase += dt * 7;
+        } else if (!w.still) {
+          vx = w.dir * w.speed;
+          crowdWalkers.forEach(function (o) { // 0.78m personal space
+            if (o === w) return;
+            var dx = w.x - o.x, dz = w.z - o.z, d2 = dx*dx + dz*dz;
+            if (d2 > 0.001 && d2 < 0.61) { vx += dx / Math.sqrt(d2) * 0.9; }
+          });
+          w.x += vx * dt;
           if (w.x > 76) w.dir = -1;
           if (w.x < -76) w.dir = 1;
           w.phase += dt * (4.5 + w.speed * 2.2);
         }
         var bob = w.still ? Math.sin(t * 1.4 + w.phase) * 0.02 : Math.abs(Math.sin(w.phase)) * 0.09;
         var sway = w.still ? 0 : Math.sin(w.phase) * 0.16;
-        var yaw = w.still ? 0 : (w.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+        var yaw = w.still ? 0 : Math.atan2(vx, vz); if (!w.cross && !w.still) yaw = w.dir > 0 ? Math.PI/2 : -Math.PI/2;
         e.set(sway * 0.35, yaw, sway * 0.4); q.setFromEuler(e);
         s3.set(w.scale, w.scale, w.scale);
         crowdParts.forEach(function (p) {
@@ -3880,10 +3946,10 @@
       var kept = [];
       cands.forEach(function (c) {
         var maxDist = 70 + 90 * c.sp.userData.labelScale;
-        var show = c.z < 1 && c.dist < maxDist && kept.length < (isMobile ? 10 : 16);
+        var was = c.sp.visible; var show = c.z < 1 && c.dist < maxDist * (was ? 1.18 : 1) && kept.length < (isMobile ? 10 : 16);
         if (show) {
           for (var ki = 0; ki < kept.length; ki++) {
-            if (Math.abs(kept[ki].x - c.x) < 0.17 && Math.abs(kept[ki].y - c.y) < 0.075) { show = false; break; }
+            var ox = was ? 0.13 : 0.17, oy = was ? 0.055 : 0.075; if (Math.abs(kept[ki].x - c.x) < ox && Math.abs(kept[ki].y - c.y) < oy) { show = false; break; }
           }
         }
         if (show) kept.push(c);
