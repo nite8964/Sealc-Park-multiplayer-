@@ -399,16 +399,33 @@
   skylineRow(146, 24, 340, 20, 66, skylineTexA, 0.38);   // Kowloon behind
 
   // Hills: The Peak (south-west) + Lion Rock 獅子山 (north)
+  // GG OASA 11:47 (Gemini gg-oasa-round-2026-12-17-1147): vertex-colour
+  // ramp + noise on existing cone, flat shading — fixes flat dark-green
+  // polygon mountains from Cheng 11:21 photo, zero new draws.
+  var hillMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  function hillGeo(r, h, baseHex) {
+    var geo = new THREE.ConeGeometry(r, h, 9, 3);
+    var pos = geo.attributes.position, cols = [], c = new THREE.Color(), lo = new THREE.Color(baseHex);
+    var mid = lo.clone().offsetHSL(0.01, 0.05, 0.09), hi = new THREE.Color(0x6d7a6e);
+    for (var i = 0; i < pos.count; i++) {
+      var t = (pos.getY(i) + h / 2) / h, n = (rnd() - 0.5) * 0.07;
+      if (t > 0.82) c.copy(mid).lerp(hi, (t - 0.82) / 0.18);
+      else c.copy(lo).lerp(mid, t / 0.82);
+      cols.push(Math.max(0, c.r + n), Math.max(0, c.g + n), Math.max(0, c.b + n));
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    return geo;
+  }
   function hill(x, z, r, h, color) {
-    var m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mat(color));
-    m.position.set(x, h / 2 - 2, z); m.rotation.y = rnd() * 3; scene.add(m); return m;
+    var m = new THREE.Mesh(hillGeo(r, h, color), hillMat);
+    m.position.set(x, h / 2 - 2, z); m.rotation.y = rnd() * 3; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); return m;
   }
   hill(-150, -70, 85, 58, 0x2e4a3e); hill(-105, -95, 70, 46, 0x35543f);
   hill(140, -80, 80, 50, 0x2e4a3e); hill(95, -100, 65, 40, 0x39573f);
   (function lionRock() {
     var g = new THREE.Group(); g.position.set(38, 0, 196); scene.add(g);
     var rock = mat(0x4a5a52), green = mat(0x33523e);
-    var base = new THREE.Mesh(new THREE.ConeGeometry(95, 62, 8), green);
+    var base = new THREE.Mesh(hillGeo(95, 62, 0x33523e), hillMat); // GG OASA 11:47 vertex ramp
     base.position.y = 26; base.scale.z = 0.55; g.add(base);
     // GG OASA 10:17: ridge/head/snout merged 4 boxes -> 1 draw (-3)
     g.add(mergedBoxes([[64,13,16,0x4a5a52,-4,62,0,0,0,0.06],[17,15,15,0x4a5a52,26,68,0,0,0,-0.18],[10,9,12,0x4a5a52,36,60,0,0,0,0]]));
@@ -3948,7 +3965,8 @@
       var kept = [];
       cands.forEach(function (c) {
         var maxDist = 70 + 90 * c.sp.userData.labelScale;
-        var was = c.sp.visible; var show = c.z < 1 && c.dist < maxDist * (was ? 1.18 : 1) && kept.length < (isMobile ? 10 : 16);
+        var was = c.sp.visible; var show = c.z < 1 && c.dist < maxDist * (was ? 1.18 : 1) && kept.length < (isMobile ? 10 : 16)
+          && Math.abs(c.x) < 0.94 && c.y > -0.86 && c.y < 0.94; // GG OASA 11:47 safe-zone: no edge-clipped labels (Cheng photo)
         if (show) {
           for (var ki = 0; ki < kept.length; ki++) {
             var ox = was ? 0.13 : 0.17, oy = was ? 0.055 : 0.075; if (Math.abs(kept[ki].x - c.x) < ox && Math.abs(kept[ki].y - c.y) < oy) { show = false; break; }
