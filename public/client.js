@@ -1019,6 +1019,36 @@
       B(2.1, 2.1, 2.1, ti % 3 ? 0x3f7040 : 0x4d854b, gx, 2.9, gz, 0, ti * 0.4, 0);
     }
     for (var li2 = 0; li2 < 7; li2++) B(0.18, 3.4, 0.18, 0x9fb4c4, -16 + li2 * 12, 1.7, 12.4);
+    // --- 07:27 round: Festival Walk + time tunnel realism (Marcus) ---
+    // Gemini research gg-oasa-round-2026-12-17-0727: limestone facade,
+    // Glacier rink, MTR Exit C pillar, tunnel steel ribs + ribbon windows.
+    // GG OASA optimization: ALL parts join existing P/G merged arrays =
+    // ZERO new draw calls; cluster LOD cull >300 unchanged.
+    // Glacier ice rink visible through glass front: white-blue oval slab,
+    // blue boards, centre circle, skaters as tiny coloured figures
+    B(13, 0.35, 6.5, 0xf0f8ff, -8, 1.15, 1.2);
+    B(13.4, 0.7, 0.3, 0x2a6db0, -8, 1.5, 4.55); B(13.4, 0.7, 0.3, 0x2a6db0, -8, 1.5, -2.15);
+    B(0.3, 0.7, 6.5, 0x2a6db0, -14.7, 1.5, 1.2); B(0.3, 0.7, 6.5, 0x2a6db0, -1.3, 1.5, 1.2);
+    B(2.6, 0.1, 2.6, 0x7ec8e8, -8, 1.36, 1.2, 0, 0.785, 0);
+    [[-11,0.2,0xd94f4f],[-6,2.2,0x2a6db0],[-9.5,3,0xf2c14e],[-4.5,0.4,0x7a4fd9]].forEach(function(sk){
+      B(0.32,0.85,0.32,sk[2],sk[0],1.85,sk[1]); B(0.34,0.34,0.34,0xf2c79b,sk[0],2.45,sk[1]); });
+    // Atrium skylight trusses (red-grey) + curved Tat Chee front segments
+    for (var ai=0; ai<6; ai++) B(0.28,0.28,10.5,0x9a4a42,-16.5+ai*3.4,10.15,-4,0.32,0,0);
+    for (var ci=0; ci<5; ci++){ var ca=(ci-2)*0.16;
+      GL(5.4,4.4,0.22,0x8fc8b8,-8+Math.sin(ca)*15,3.4,4.9+Math.cos(ca)*0.9-Math.abs(ci-2)*0.55,0,-ca,0); }
+    B(28.8,0.55,1.4,0xcfc2a4,-8,5.9,5.1);               // entrance canopy
+    // MTR Kowloon Tong Exit C pillar + yellow sign + escalator glass bank
+    B(1.1,5.2,1.1,0xd8d8d8,7.5,2.6,7.5); B(1.5,1.1,1.5,0xf2c14e,7.5,5.6,7.5);
+    B(1.2,0.8,0.2,0x14532d,7.5,4.4,8.12);
+    GL(4.5,2.6,3,0x9fd4e8,4.6,1.6,7.5,0,0,-0.18);
+    // Time tunnel ribs: repeated steel rings + roof light strip + end portals
+    for (var ri=0; ri<9; ri++){ var rxx=tx-9+ri*2.25, rzz=tz+(ri-4)*0.225, ryy=4.55+(ri-4)*0.1;
+      B(0.32,3.1,0.32,0x708090,rxx,ryy,rzz+1.68,0,tang,0);
+      B(0.32,3.1,0.32,0x708090,rxx,ryy,rzz-1.68,0,tang,0);
+      B(0.32,0.32,3.7,0x708090,rxx,ryy+1.55,rzz,0,tang,0); }
+    B(tlen,0.18,0.7,0xfff2c8,tx,6.25,tz,0,tang,0.045);  // roof light strip
+    B(0.5,3.6,4.4,0x2e7d6b,tx-10.2,4.6,tz+0.9,0,tang,0); // FW-end portal frame
+    B(0.5,3.6,4.4,0xa8543c,tx+10.2,5.4,tz-0.9,0,tang,0); // CityU-end portal frame
     var solid = mergedBoxes(P); solid.matrixAutoUpdate = false; g.add(solid);
     var glass = mergedBoxes(G, new THREE.MeshBasicMaterial({
       vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false }));
