@@ -1229,6 +1229,75 @@
     g.userData.parts = P.length + G.length + bi;
   })();
 
+  // ---------- 立法會會議廳 LegCo 90-seat chamber (17 Dec 09:57 round) ----------
+  // Marcus addition: glass-walled chamber annex east of Main Tower drum —
+  // 90 member seats in 5 hemicycle arcs (12+15+18+21+24) facing the
+  // president podium, wood desks, green carpet, twin screens, stone podium.
+  // GG OASA optimization (Gemini gg-oasa-round-2026-12-17-0957): seat+desk
+  // combo geometry in ONE InstancedMesh (90 seats = 1 draw), all solid parts
+  // merged vertex-colour = 1, glass walls merged = 1, label = 1 (4 total,
+  // 0 beyond 320 LOD cull); matrixAutoUpdate=false throughout.
+  var chamberGroup = null;
+  (function buildLegCoChamber() {
+    var g = new THREE.Group(); g.position.set(24, 0, 2); scene.add(g);
+    chamberGroup = g;
+    var P = [], G = [];
+    function B(w,h,d,c,x,y,z,rx,ry,rz){ P.push([w,h,d,c,x,y,z,rx||0,ry||0,rz||0]); }
+    function GL(w,h,d,c,x,y,z,rx,ry,rz){ G.push([w,h,d,c,x,y,z,rx||0,ry||0,rz||0]); }
+    B(17, 0.6, 13, 0xb8b0a0, 0, 0.3, 0);                        // stone podium
+    B(15.4, 0.18, 11.4, 0x1e5c3a, 0, 0.69, 0.4);                // green carpet
+    B(17.6, 0.5, 13.6, 0x46525e, 0, 7.6, 0, 0.06, 0, 0);       // slanted roof echo
+    B(17.6, 0.35, 0.4, 0x6e5a3e, 0, 7.15, 6.7);                 // bronze lip
+    for (var px = -8; px <= 8; px += 2) {                       // colonnade posts
+      B(0.28, 6.8, 0.28, 0xd8d2c4, px, 4.0, 6.2);
+      B(0.28, 6.8, 0.28, 0xd8d2c4, px, 4.0, -6.2);
+    }
+    GL(16.4, 6.4, 0.18, 0x8fc4e0, 0, 4.0, 6.2);                 // harbour glass
+    GL(16.4, 6.4, 0.18, 0x7fb8d8, 0, 4.0, -6.2);
+    GL(0.18, 6.4, 12.2, 0x8fc4e0, -8.2, 4.0, 0);
+    GL(0.18, 6.4, 12.2, 0x7fb8d8, 8.2, 4.0, 0);
+    // President podium + officials bench + twin screens (north end)
+    B(4.6, 1.15, 1.1, 0x6b4a2f, 0, 1.35, -4.7);
+    B(5.2, 0.22, 1.5, 0x8a6238, 0, 2.02, -4.7);
+    B(9.5, 0.95, 0.9, 0x7a5636, 0, 1.25, -3.4);
+    B(3.4, 2.0, 0.18, 0x0d2138, -5.6, 3.6, -5.9);
+    B(3.4, 2.0, 0.18, 0x0d2138, 5.6, 3.6, -5.9);
+    B(2.8, 0.3, 0.06, 0x37e08b, -5.6, 4.1, -5.78);
+    B(2.8, 0.3, 0.06, 0x6fc3ff, 5.6, 4.1, -5.78);
+    B(1.1, 2.6, 0.16, 0xc8102e, 0, 4.4, -6.0);                  // emblem banner
+    var solid = mergedBoxes(P); solid.matrixAutoUpdate = false; g.add(solid);
+    var glass = mergedBoxes(G, new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, opacity: 0.30, depthWrite: false }));
+    glass.matrixAutoUpdate = false; g.add(glass);
+    // 90 seats: combo seat+desk geometry, one InstancedMesh = 1 draw
+    var seatGeo = mergedBoxes([
+      [0.62, 0.14, 0.58, 0x274b73, 0, 0.55, 0.28],              // seat cushion
+      [0.62, 0.78, 0.13, 0x1d3a5c, 0, 0.95, 0.58],              // seat back
+      [0.5, 0.5, 0.44, 0x3a3f46, 0, 0.25, 0.3],                 // pedestal
+      [0.95, 0.1, 0.5, 0x8a6238, 0, 0.92, -0.32],               // wood desk top
+      [0.85, 0.72, 0.1, 0x6b4a2f, 0, 0.5, -0.52],               // desk front
+      [0.3, 0.2, 0.04, 0x9fd4ff, 0, 1.1, -0.4, -0.35, 0, 0],    // desk screen
+    ]).geometry;
+    var seats = new THREE.InstancedMesh(seatGeo,
+      new THREE.MeshLambertMaterial({ vertexColors: true }), 90);
+    var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(),
+        e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1);
+    var rows = [12, 15, 18, 21, 24], si = 0;
+    rows.forEach(function (n, r) {
+      var radius = 2.6 + r * 1.05, y = 0.78 + r * 0.34;
+      for (var i = 0; i < n; i++) {
+        var a = Math.PI * (0.14 + 0.72 * (n === 1 ? 0.5 : i / (n - 1)));
+        var x = Math.cos(a) * radius * 1.45, z = -2.2 + Math.sin(a) * radius;
+        e.set(0, Math.atan2(-x, -2.2 - z) + Math.PI, 0); q.setFromEuler(e);
+        v.set(x, y, z); m4.compose(v, q, sc); seats.setMatrixAt(si++, m4);
+      }
+    });
+    seats.count = si; seats.matrixAutoUpdate = false; g.add(seats);
+    var tag = textSprite('立法會會議廳', 0.9, 'rgba(90,60,10,0.92)', 'LegCo Chamber · 90席');
+    tag.position.set(0, 9.6, 0); tag.userData.labelPriority = 1; g.add(tag);
+    g.userData.seatCount = si;
+  })();
+
   // ---------- Avatars (ANIME characters, Cheng: most important) ----------
   // Marcus addition 17 Dec 08:47: big head, spiky fringe + side locks + ahoge,
   // big eyes (white/iris/pupil/highlight/lash), blush, hood/scarf/belt details.
@@ -3565,6 +3634,7 @@
       if (cityuCluster) cityuCluster.visible = camera.position.distanceTo(cityuCluster.position) < 320; // GG OASA LOD
       if (scaffoldGroup) scaffoldGroup.visible = camera.position.distanceTo(scaffoldGroup.position) < 320;
       if (hkcecGroup) hkcecGroup.visible = camera.position.distanceTo(hkcecGroup.position) < 320;
+      if (chamberGroup) chamberGroup.visible = camera.position.distanceTo(chamberGroup.position) < 320;
       var cands = [];
       for (var li = 0; li < labelSprites.length; li++) {
         var sp = labelSprites[li];
